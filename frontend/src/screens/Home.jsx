@@ -73,15 +73,15 @@ export default function Home({ session, onSessionExpired }) {
 
       <IncompleteShiftsNotice count={result.summary.incompleteShiftCount} description="Nie są uwzględniane w zarobkach tygodnia." />
 
-      {/* "Dzisiaj" pokazujemy tylko, gdy dziś były uzupełnione zmiany — inaczej byłby rząd zer. */}
-      {today && today.totalOrders + Number(today.durationSeconds) > 0 && <section className="card today-summary" aria-labelledby="today-title">
+      {/* "Dzisiaj" jest zawsze na miejscu: puste → tekst + cel, z danymi → cztery metryki + cel. */}
+      {today && <section className="card today-summary" aria-labelledby="today-title">
         <h2 id="today-title" className="card-title">Dzisiaj · {moneyLabel.toLowerCase()}</h2>
-        <dl className="today-stats">
+        {today.totalOrders + Number(today.durationSeconds) > 0 ? <dl className="today-stats">
           <div><dt><Wallet size={18} strokeWidth={1.8} aria-hidden="true" />Zarobek</dt><dd>{todayEarnings}</dd></div>
           <div><dt><Package size={18} strokeWidth={1.8} aria-hidden="true" />Zamówienia</dt><dd>{today.totalOrders}</dd></div>
           <div><dt><Clock size={18} strokeWidth={1.8} aria-hidden="true" />Czas pracy</dt><dd>{formatCompactDuration(today.durationSeconds)}</dd></div>
           <div><dt><Route size={18} strokeWidth={1.8} aria-hidden="true" />Dystans</dt><dd>{formatDistance(today.distanceKm)}</dd></div>
-        </dl>
+        </dl> : <p className="today-empty muted text-sm">Brak dzisiejszych zmian.</p>}
         <DailyGoalProgress earnings={todayEarningsFromTrend(result.details.trend)} goal={result.settings.dailyGoal} />
       </section>}
       {today && today.incompleteCount > 0 && <p role="status">Zmiany z dzisiaj do uzupełnienia: {today.incompleteCount}. <Link to="/history" className="text-link">Otwórz historię</Link></p>}

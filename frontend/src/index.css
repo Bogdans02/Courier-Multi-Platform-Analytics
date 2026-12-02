@@ -181,6 +181,7 @@
 .active-shift-action { display: flex; align-items: center; gap: 2px; margin-left: auto; flex-shrink: 0; color: var(--color-success); font-size: .8rem; font-weight: 600; }
 /* "Dzisiaj" jako jedna karta z czterema wartościami w rzędzie. */
 .today-summary .today-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 12px; margin-top: 12px; }
+.today-summary .today-empty { margin-top: 12px; }
 .today-stats dt { display: flex; align-items: center; gap: 6px; color: var(--color-text-muted); font-size: .78rem; }
 .today-stats dt svg { flex-shrink: 0; color: var(--color-text-soft); }
 .today-stats dd { margin-top: 4px; font-size: 1.15rem; font-weight: 700; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
