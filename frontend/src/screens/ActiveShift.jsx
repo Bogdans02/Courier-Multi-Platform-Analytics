@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { finishShift, getActiveShift, startShift } from '../services/api/shifts.js';
+import { getSettings } from '../services/api/settings.js';
 import { formatCompactDuration } from '../utils/shiftFormat.js';
 import { formatDateTime } from '../utils/dateFormat.js';
 import PlatformBadge from '../components/PlatformBadge.jsx';
@@ -22,6 +23,8 @@ export default function ActiveShift({ session, onSessionExpired }) {
   const [error, setError] = useState('');
   const [reload, setReload] = useState(0);
   const [now, setNow] = useState(Date.now);
+  // Aktywne platformy kuriera — do zbudowania przycisków licznika; null = wszystkie.
+  const [activePlatforms, setActivePlatforms] = useState(null);
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -33,6 +36,10 @@ export default function ActiveShift({ session, onSessionExpired }) {
         if (error.status === 401) onSessionExpired();
         else { setError(error.message); setLoading(false); }
       });
+    // Ustawienia czytamy osobno; błąd nie blokuje zmiany — licznik zrobi fallback na wszystkie platformy.
+    getSettings(session.token, controller.signal)
+      .then(({ settings }) => { if (!controller.signal.aborted) setActivePlatforms(settings.activePlatforms); })
+      .catch(() => { /* zostaje null = wszystkie platformy */ });
     return () => controller.abort();
   }, [session.token, onSessionExpired, reload]);
 
@@ -94,7 +101,7 @@ export default function ActiveShift({ session, onSessionExpired }) {
           </button>
           </section>
           {shift && <GpsTrackingStatus session={session} shiftId={shift.id} />}
-          {shift && <FloatingTrackingControl session={session} shiftId={shift.id} disabled={pending} onBusyChange={setTrackingPending} />}
+          {shift && <FloatingTrackingControl session={session} shiftId={shift.id} activePlatforms={activePlatforms} disabled={pending} onBusyChange={setTrackingPending} />}
           {shift && <section className="card space-y-4">
             <h2 className="font-semibold">Bieżąca zmiana</h2>
             <dl className="grid grid-cols-2 gap-4 text-sm">

@@ -77,11 +77,25 @@ public class FloatingTrackingPlugin extends Plugin {
                 call.reject("Uruchom licznik w widocznej aplikacji, z ważną sesją i zgodą na nakładkę.");
                 return;
             }
-            FloatingTrackingService.launchOverlay(getContext(), userId, shiftId, expiresAt,
+            FloatingTrackingService.launchOverlay(getContext(), userId, shiftId, expiresAt, readPlatforms(call),
                 () -> call.resolve(new JSObject().put("active", true)
                     .put("notificationsGranted", NotificationManagerCompat.from(getContext()).areNotificationsEnabled())),
                 message -> call.reject(message));
         });
+    }
+
+    // Lista aktywnych platform z JS. Zwraca null gdy brak/niepoprawna — usługa zrobi wtedy fallback na wszystkie.
+    private static String[] readPlatforms(PluginCall call) {
+        JSArray array = call.getArray("platforms", null);
+        if (array == null) return null;
+        try {
+            java.util.List<String> values = new java.util.ArrayList<>();
+            for (int i = 0; i < array.length(); i++) {
+                Object value = array.get(i);
+                if (value instanceof String) values.add((String) value);
+            }
+            return values.isEmpty() ? null : values.toArray(new String[0]);
+        } catch (Exception e) { return null; }
     }
 
     @PluginMethod public void stopTracking(PluginCall call) {

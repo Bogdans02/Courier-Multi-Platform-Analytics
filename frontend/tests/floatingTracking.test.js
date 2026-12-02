@@ -81,7 +81,19 @@ test('Android wrapper scopes draft to user and shift and passes session expiry w
   await tracker.stopTracking();
   await tracker.getTrackingState(7, 12);
   await tracker.clearTrackingDraft(7, 12);
-  assert.deepEqual(calls, [['start', { userId: 7, shiftId: 12, expiresAt: 2000000000000 }],
+  // Bez listy aktywnych platform licznik dostaje wszystkie sześć (zachowanie jak dotąd).
+  const allPlatforms = ['glovo', 'bolt_food', 'uber_eats', 'pyszne_pl', 'wolt', 'other'];
+  assert.deepEqual(calls, [['start', { userId: 7, shiftId: 12, expiresAt: 2000000000000, platforms: allPlatforms }],
     ['stop'], ['read', { userId: 7, shiftId: 12 }], ['clear', { userId: 7, shiftId: 12 }]]);
   assert.equal(sessionExpiry('invalid'), 0);
+});
+
+test('startTracking forwards only the active platforms in canonical order', async () => {
+  const calls = [];
+  const native = { async startTracking(options) { calls.push(options); return { active: true }; } };
+  const tracker = createFloatingTracking({ platform: { isNativePlatform: () => true, getPlatform: () => 'android' }, native });
+  const token = `header.${btoa(JSON.stringify({ exp: 2000000000 }))}.signature`;
+  // Podzbiór w odwrotnej kolejności wejścia wychodzi w kanonicznej.
+  await tracker.startTracking({ token, user: { id: 7 } }, 12, ['wolt', 'glovo']);
+  assert.deepEqual(calls[0].platforms, ['glovo', 'wolt']);
 });

@@ -1,5 +1,6 @@
 import { Capacitor, registerPlugin } from '@capacitor/core';
 import { deleteShift } from './api/shifts.js';
+import { activePlatformList } from '../utils/platformEntries.js';
 
 const plugin = registerPlugin('FloatingTracking');
 const unavailable = { available: false, active: false, hasDraft: false, orderEvents: [] };
@@ -17,9 +18,11 @@ export function createFloatingTracking({ platform = Capacitor, native = plugin }
     available,
     async canDrawOverlays() { return available ? native.canDrawOverlays() : { granted: false }; },
     async requestOverlayPermission() { if (available) await native.requestOverlayPermission(); },
-    async startTracking(session, shiftId) {
+    async startTracking(session, shiftId, activePlatforms = null) {
       if (!available) return { ...unavailable };
-      return native.startTracking({ userId: session.user.id, shiftId, expiresAt: sessionExpiry(session.token) });
+      // null/nieustawione = wszystkie platformy, żeby licznik zachował się jak dotąd dla niefiltrujących.
+      const platforms = activePlatformList(activePlatforms).map(({ value }) => value);
+      return native.startTracking({ userId: session.user.id, shiftId, expiresAt: sessionExpiry(session.token), platforms });
     },
     async stopTracking() { if (available) await native.stopTracking(); },
     async getTrackingState(userId, shiftId) {

@@ -67,22 +67,52 @@ public class FloatingTrackingService extends Service {
     private long expiresAt;
     private boolean accepting;      // overlay licznika aktywny
     private boolean gpsRunning;     // nasłuch GPS aktywny
+    private String[] overlayPlatforms;  // aktywne platformy kuriera dla przycisków +1 (null = wszystkie)
 
-    static void launchOverlay(Context context, int user, int shift, long expiry, Runnable success, Consumer<String> failure) {
-        launch(context, ACTION_OVERLAY, user, shift, expiry, success, failure);
+    /**
+     * Przyciski "+1" do pokazania: zwraca pary {wartość, etykieta} dla aktywnych platform,
+     * w kanonicznej kolejności. Fallback na wszystkie platformy, gdy lista jest pusta/null
+     * albo nie zawiera żadnej znanej platformy — licznik nigdy nie może zostać bez przycisków.
+     * Statyczna i bez zależności od Androida, żeby dała się przetestować jednostkowo.
+     */
+    static String[][] platformButtons(String[] active) {
+        java.util.List<String[]> result = new java.util.ArrayList<>();
+        if (active != null) {
+            for (String platform : active) {
+                int index = indexOf(PLATFORMS, platform);
+                if (index >= 0) result.add(new String[] { PLATFORMS[index], LABELS[index] });
+            }
+        }
+        if (result.isEmpty()) {
+            for (int i = 0; i < PLATFORMS.length; i++) result.add(new String[] { PLATFORMS[i], LABELS[i] });
+        }
+        return result.toArray(new String[0][]);
+    }
+
+    private static int indexOf(String[] values, String value) {
+        for (int i = 0; i < values.length; i++) if (values[i].equals(value)) return i;
+        return -1;
+    }
+
+    static void launchOverlay(Context context, int user, int shift, long expiry, String[] platforms,
+                              Runnable success, Consumer<String> failure) {
+        launch(context, ACTION_OVERLAY, user, shift, expiry, platforms, success, failure);
     }
 
     static void launchGps(Context context, int user, int shift, long expiry, Runnable success, Consumer<String> failure) {
-        launch(context, ACTION_GPS, user, shift, expiry, success, failure);
+        launch(context, ACTION_GPS, user, shift, expiry, null, success, failure);
     }
 
     private static void launch(Context context, String action, int user, int shift, long expiry,
-                               Runnable success, Consumer<String> failure) {
+                               String[] platforms, Runnable success, Consumer<String> failure) {
         started = success;
         failed = failure;
         try {
-            ContextCompat.startForegroundService(context, new Intent(context, FloatingTrackingService.class)
-                .setAction(action).putExtra("userId", user).putExtra("shiftId", shift).putExtra("expiresAt", expiry));
+            Intent intent = new Intent(context, FloatingTrackingService.class)
+                .setAction(action).putExtra("userId", user).putExtra("shiftId", shift).putExtra("expiresAt", expiry);
+            // Lista platform dotyczy tylko licznika; tryb GPS przekazuje null i jej nie dołączamy.
+            if (platforms != null) intent.putExtra("platforms", platforms);
+            ContextCompat.startForegroundService(context, intent);
         } catch (Exception e) { finishStart(e.getMessage()); }
     }
 
@@ -146,7 +176,11 @@ public class FloatingTrackingService extends Service {
             expiresAt = newExpiry;
             instance = this;
 
-            if (ACTION_OVERLAY.equals(action)) startOverlay();
+            if (ACTION_OVERLAY.equals(action)) {
+                // Zestaw przycisków ustalamy przy starcie licznika; null = wszystkie platformy.
+                overlayPlatforms = intent.getStringArrayExtra("platforms");
+                startOverlay();
+            }
             else if (ACTION_GPS.equals(action)) startGps();
             refreshNotification();
 
@@ -361,9 +395,9 @@ public class FloatingTrackingService extends Service {
         panel.setOrientation(LinearLayout.VERTICAL);
         panel.setPadding(dp(8), dp(8), dp(8), dp(8));
         panel.setBackground(background(false));
-        for (int i = 0; i < PLATFORMS.length; i++) {
-            String platform = PLATFORMS[i];
-            Button add = button(LABELS[i] + "   +1");
+        for (String[] entry : platformButtons(overlayPlatforms)) {
+            String platform = entry[0];
+            Button add = button(entry[1] + "   +1");
             add.setOnClickListener(v -> record(platform));
             panel.addView(add);
         }

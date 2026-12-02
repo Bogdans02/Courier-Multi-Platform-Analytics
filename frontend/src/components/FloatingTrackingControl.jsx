@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { floatingTracking } from '../services/floatingTracking.js';
 
-export default function FloatingTrackingControl({ session, shiftId, disabled, onBusyChange }) {
+export default function FloatingTrackingControl({ session, shiftId, activePlatforms = null, disabled, onBusyChange }) {
   const [state, setState] = useState({ active: false, granted: false, loading: true });
   const [pending, setPending] = useState(false);
   const [error, setError] = useState('');
@@ -44,7 +44,7 @@ export default function FloatingTrackingControl({ session, shiftId, disabled, on
           await floatingTracking.requestOverlayPermission();
           setState((old) => ({ ...old, granted: false }));
         } else {
-          const tracking = await floatingTracking.startTracking(session, shiftId);
+          const tracking = await floatingTracking.startTracking(session, shiftId, activePlatforms);
           setState({ active: true, granted: true, loading: false, notificationsGranted: tracking.notificationsGranted });
         }
       }
