@@ -78,11 +78,13 @@ async function completedShift(auth = token) {
 
 test('order events save atomically for the JWT owner; retries replace, omitted edits preserve, delete cascades', async () => {
   const shift = await completedShift();
-  const orderEvents = [
+  const sent = [
     { platform: 'glovo', clickedAt: times.startedAt },
     { platform: 'wolt', clickedAt: '2026-10-10T09:10:20.123Z' },
   ];
-  const body = { ...times, orderEvents, user_id: secondUser };
+  // Stara forma zmiany nie przesyła ceny ani dystansu, więc odczyt zwraca je jako null.
+  const orderEvents = sent.map((event) => ({ ...event, price: null, distanceKm: null }));
+  const body = { ...times, orderEvents: sent, user_id: secondUser };
   for (let retry = 0; retry < 2; retry++) {
     const result = await request(`/${shift.id}`, { method: 'PUT', body });
     assert.equal(result.status, 200);
@@ -107,6 +109,34 @@ test('order events save atomically for the JWT owner; retries replace, omitted e
     [shift.id, 'glovo', 'infinity']), { code: '23514' });
   await request(`/${shift.id}`, { method: 'DELETE' });
   assert.equal((await pool.query('SELECT * FROM order_events WHERE shift_id = $1', [shift.id])).rowCount, 0);
+});
+
+test('a single order is added only to the owner active shift and read back with its price and distance', async () => {
+  // Bez aktywnej zmiany nie ma gdzie dodać zamówienia.
+  assert.equal((await request('/active/orders', { method: 'POST', body: { platform: 'glovo' } })).status, 409);
+  await request('/start', { method: 'POST' });
+  const before = Date.now();
+  const created = await request('/active/orders', { method: 'POST', body: { platform: 'glovo', price: '12.50', distanceKm: '3.4' } });
+  assert.equal(created.status, 201);
+  assert.deepEqual({ ...created.body.order, clickedAt: null },
+    { platform: 'glovo', price: '12.50', distanceKm: '3.4', clickedAt: null });
+  assert.ok(new Date(created.body.order.clickedAt).getTime() >= before); // czas z zegara serwera
+  // Drugie zamówienie bez ceny i dystansu — oba zostają puste, a czas można podać jawnie.
+  const bare = await request('/active/orders', { method: 'POST', body: { platform: 'wolt', clickedAt: times.startedAt } });
+  assert.deepEqual(bare.body.order, { platform: 'wolt', price: null, distanceKm: null, clickedAt: times.startedAt });
+  const active = (await request('/active')).body.shift;
+  assert.equal(active.orderEvents.length, 2);
+  assert.deepEqual(active.orderEvents[1], { platform: 'wolt', price: null, distanceKm: null, clickedAt: times.startedAt });
+  // Zamówienie trafia do zmiany właściciela tokena, nie do konta z pola user_id.
+  const { rows: [row] } = await pool.query(`SELECT s.user_id FROM order_events o JOIN shifts s ON s.id = o.shift_id
+    WHERE o.platform = 'glovo'`);
+  assert.equal(row.user_id, firstUser);
+  // Walidacja: zła platforma, ujemna cena, zły dystans, brak autoryzacji.
+  for (const body of [{}, { platform: 'unknown' }, { platform: 'glovo', price: -1 },
+    { platform: 'glovo', price: '1.234' }, { platform: 'glovo', distanceKm: -1 }]) {
+    assert.equal((await request('/active/orders', { method: 'POST', body })).status, 400);
+  }
+  assert.equal((await request('/active/orders', { method: 'POST', body: { platform: 'glovo' }, auth: null })).status, 401);
 });
 
 test('a failed event INSERT rolls back shift, platform entries and replacement events together', async () => {

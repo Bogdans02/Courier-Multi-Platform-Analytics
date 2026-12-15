@@ -28,6 +28,7 @@ before(async () => {
   assert.deepEqual(await runMigrations(pool), [
     '001_initial_schema.sql', '002_net_settings_ppk.sql', '003_add_pyszne_and_wolt.sql', '004_order_events.sql',
     '005_transport_settings.sql', '006_daily_goal.sql', '007_active_platforms.sql',
+    '008_order_event_price_distance.sql',
   ]);
 });
 
@@ -90,7 +91,7 @@ test('failed migrations roll back DDL and migration history together', async () 
         (SELECT COUNT(*)::integer FROM schema_migrations) AS migrations_count
     `);
     assert.equal(row.probe, null);
-    assert.equal(row.migrations_count, 7);
+    assert.equal(row.migrations_count, 8);
   } finally {
     await rm(join(directory, '002_broken.sql'), { force: true });
     await rmdir(directory);
@@ -189,6 +190,28 @@ for (const [name, platform, earnings, orders, code] of [
     });
   });
 }
+
+test('order events keep optional price and distance and reject negative values', async () => {
+  await withFixture(async (client, _user, shift) => {
+    // Stare kliknięcie bez ceny i dystansu nadal jest poprawne (NULL w nowych kolumnach).
+    const { rows: [bare] } = await client.query(`
+      INSERT INTO order_events (shift_id, platform, clicked_at) VALUES ($1, 'glovo', '2026-10-01T17:00:00Z')
+      RETURNING price, distance_km
+    `, [shift.id]);
+    assert.deepEqual(bare, { price: null, distance_km: null });
+    const { rows: [full] } = await client.query(`
+      INSERT INTO order_events (shift_id, platform, clicked_at, price, distance_km)
+      VALUES ($1, 'wolt', '2026-10-01T18:00:00Z', 12.50, 3.40) RETURNING price, distance_km
+    `, [shift.id]);
+    assert.deepEqual(full, { price: '12.50', distance_km: '3.40' });
+    for (const column of ['price', 'distance_km']) {
+      await assert.rejects(client.query(`
+        INSERT INTO order_events (shift_id, platform, clicked_at, ${column})
+        VALUES ($1, 'glovo', '2026-10-01T19:00:00Z', -1)
+      `, [shift.id]), { code: '23514' });
+    }
+  });
+});
 
 test('foreign keys reject resources pointing at missing users and shifts', async () => {
   await assert.rejects(pool.query(

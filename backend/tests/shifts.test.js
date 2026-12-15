@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { validateMonth, validatePlatformEntries, validateShiftId, validateShiftUpdate } from '../src/validators/shiftValidator.js';
+import { validateMonth, validateNewOrder, validatePlatformEntries, validateShiftId, validateShiftUpdate } from '../src/validators/shiftValidator.js';
 
 const entry = { platform: 'glovo', earningsGross: '160.50', ordersCount: 10 };
 const valid = { startedAt: '2026-10-10T08:00:00.000Z', endedAt: '2026-10-10T10:30:00.000Z', platformEntries: [entry] };
@@ -15,6 +15,24 @@ test('order events validate actual platforms and canonical click timestamps inde
   for (const orderEvents of [null, {}, [null], [{ ...event, platform: 'unknown' }],
     ...['invalid', '2026-02-30T08:00:00.000Z', '2026-10-10T08:00:00', null].map((clickedAt) => [{ ...event, clickedAt }])]) {
     assert.throws(() => validateShiftUpdate({ ...valid, orderEvents }), { status: 400 });
+  }
+});
+
+test('a new order needs a known platform but accepts optional price, distance and click time', () => {
+  // Minimum to tylko platforma — cena, dystans i czas mogą być puste.
+  assert.deepEqual(validateNewOrder({ platform: 'glovo' }),
+    { platform: 'glovo', price: null, distanceKm: null, clickedAt: null });
+  const full = validateNewOrder({ platform: 'wolt', price: 23.5, distanceKm: '4.2', clickedAt: valid.startedAt });
+  assert.equal(full.platform, 'wolt');
+  assert.equal(full.price, '23.5');
+  assert.equal(full.distanceKm, '4.2');
+  assert.equal(full.clickedAt.toISOString(), valid.startedAt);
+  assert.equal(validateNewOrder({ platform: 'bolt_food', price: 0, distanceKm: 0 }).price, '0');
+  for (const body of [undefined, null, {}, { platform: 'unknown' },
+    ...[-1, '', true, '1.234', '100000000'].map((price) => ({ platform: 'glovo', price })),
+    ...[-1, '', true, '1.234', '100000000'].map((distanceKm) => ({ platform: 'glovo', distanceKm })),
+    ...['invalid', '2026-02-30T08:00:00.000Z', '2026-10-10T08:00:00', null].map((clickedAt) => ({ platform: 'glovo', clickedAt }))]) {
+    assert.throws(() => validateNewOrder(body), { status: 400 });
   }
 });
 
