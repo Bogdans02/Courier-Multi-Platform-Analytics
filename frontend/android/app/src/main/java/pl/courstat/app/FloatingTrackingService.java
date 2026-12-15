@@ -77,10 +77,11 @@ public class FloatingTrackingService extends Service {
      */
     static String[][] platformButtons(String[] active) {
         java.util.List<String[]> result = new java.util.ArrayList<>();
+        // Idziemy po PLATFORMS, nie po active — kolejność przycisków jest zawsze kanoniczna,
+        // niezależnie od tego, jak platformy zapisano w ustawieniach kuriera.
         if (active != null) {
-            for (String platform : active) {
-                int index = indexOf(PLATFORMS, platform);
-                if (index >= 0) result.add(new String[] { PLATFORMS[index], LABELS[index] });
+            for (int i = 0; i < PLATFORMS.length; i++) {
+                if (contains(active, PLATFORMS[i])) result.add(new String[] { PLATFORMS[i], LABELS[i] });
             }
         }
         if (result.isEmpty()) {
@@ -89,9 +90,9 @@ public class FloatingTrackingService extends Service {
         return result.toArray(new String[0][]);
     }
 
-    private static int indexOf(String[] values, String value) {
-        for (int i = 0; i < values.length; i++) if (values[i].equals(value)) return i;
-        return -1;
+    private static boolean contains(String[] values, String value) {
+        for (String candidate : values) if (candidate.equals(value)) return true;
+        return false;
     }
 
     static void launchOverlay(Context context, int user, int shift, long expiry, String[] platforms,
