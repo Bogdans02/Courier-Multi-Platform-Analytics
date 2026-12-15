@@ -1,5 +1,5 @@
 import { httpError } from '../utils/httpError.js';
-import { validateMonth, validateShiftId, validateShiftUpdate } from '../validators/shiftValidator.js';
+import { validateMonth, validateNewOrder, validateShiftId, validateShiftUpdate } from '../validators/shiftValidator.js';
 
 function presentShift(row) {
   if (!row) return null;
@@ -64,6 +64,11 @@ export function createShiftService(shifts) {
       const updated = await shifts.update(userId, id, validateShiftUpdate(body));
       if (!updated) throw httpError(404, 'Nie znaleziono zmiany.');
       return presentShift(await findOwned(userId, id));
+    },
+    async addOrder(userId, body) {
+      const order = await shifts.createOrder(userId, validateNewOrder(body));
+      if (!order) throw httpError(409, 'Rozpocznij zmianę przed dodaniem zamówienia.');
+      return order;
     },
     async remove(userId, value) {
       if (!await shifts.remove(userId, validateShiftId(value))) throw httpError(404, 'Nie znaleziono zmiany.');

@@ -1,7 +1,8 @@
 const columns = 'id, status, started_at, ended_at, distance_km, distance_source';
 const eventColumns = `COALESCE((
   SELECT json_agg(json_build_object('platform', o.platform, 'clickedAt',
-    to_char(o.clicked_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')) ORDER BY o.id)
+    to_char(o.clicked_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'),
+    'price', o.price::text, 'distanceKm', o.distance_km::text) ORDER BY o.id)
   FROM order_events o WHERE o.shift_id = shifts.id
 ), '[]'::json) AS order_events`;
 const entryColumns = `COALESCE((
@@ -97,6 +98,20 @@ export function createShiftRepository(pool) {
       } finally {
         client.release();
       }
+    },
+    // Dodaje jedno zamówienie do aktywnej zmiany właściciela. Podzapytanie łączy właściciela
+    // i status zmiany, więc bez aktywnej zmiany INSERT nic nie doda i zwracamy undefined.
+    async createOrder(userId, { platform, price, distanceKm, clickedAt }) {
+      const { rows } = await pool.query(
+        `INSERT INTO order_events (shift_id, platform, clicked_at, price, distance_km)
+         SELECT id, $2, COALESCE($5, clock_timestamp()), $3, $4
+           FROM shifts WHERE user_id = $1 AND status = 'active'
+         RETURNING platform,
+           to_char(clicked_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS "clickedAt",
+           price::text AS price, distance_km::text AS "distanceKm"`,
+        [userId, platform, price, distanceKm, clickedAt],
+      );
+      return rows[0];
     },
     async remove(userId, id) {
       const { rowCount } = await pool.query('DELETE FROM shifts WHERE user_id = $1 AND id = $2', [userId, id]);

@@ -15,6 +15,9 @@ export function createShiftController(shifts) {
     async finish(req, res) {
       res.json({ shift: await shifts.finish(req.user.id, req.params.id) });
     },
+    async addOrder(req, res) {
+      res.status(201).json({ order: await shifts.addOrder(req.user.id, req.body) });
+    },
     async update(req, res) {
       res.json({ shift: await shifts.update(req.user.id, req.params.id, req.body) });
     },

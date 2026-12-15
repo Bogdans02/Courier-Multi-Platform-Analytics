@@ -77,6 +77,30 @@ export function validateShiftUpdate(body) {
   return { startedAt, endedAt, distanceKm, distanceSource, platformEntries, orderEvents };
 }
 
+// Pojedyncze zamówienie dodawane w trakcie aktywnej zmiany: cena i dystans są opcjonalne.
+export function validateNewOrder(body) {
+  if (!platforms.includes(body?.platform)) throw httpError(400, 'Wybierz poprawną platformę.');
+  let price = body.price ?? null;
+  if (price !== null) {
+    if ((typeof price !== 'string' && typeof price !== 'number')
+      || !/^\d{1,8}(\.\d{1,2})?$/.test(String(price))) {
+      throw httpError(400, 'Podaj nieujemną cenę, maksymalnie z dwoma miejscami po przecinku.');
+    }
+    price = String(price);
+  }
+  let distanceKm = body.distanceKm ?? null;
+  if (distanceKm !== null) {
+    if ((typeof distanceKm !== 'string' && typeof distanceKm !== 'number')
+      || !/^\d{1,8}(\.\d{1,2})?$/.test(String(distanceKm))) {
+      throw httpError(400, 'Podaj nieujemny dystans, maksymalnie z dwoma miejscami po przecinku.');
+    }
+    distanceKm = String(distanceKm);
+  }
+  // Brak czasu oznacza "teraz" — zegar serwera ustawia go przy zapisie.
+  const clickedAt = body.clickedAt === undefined ? null : parseTime(body.clickedAt);
+  return { platform: body.platform, price, distanceKm, clickedAt };
+}
+
 export function validateOrderEvents(events) {
   if (!Array.isArray(events)) throw httpError(400, 'Zdarzenia zamówień muszą być listą.');
   return events.map((event) => {

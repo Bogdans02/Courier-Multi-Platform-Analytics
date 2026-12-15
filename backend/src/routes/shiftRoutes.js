@@ -15,6 +15,7 @@ export function createShiftRoutes(pool, jwtSecret) {
   });
   router.post('/start', controller.start);
   router.get('/active', controller.active);
+  router.post('/active/orders', controller.addOrder);
   router.get('/', controller.list);
   router.get('/:id', controller.details);
   router.post('/:id/finish', controller.finish);
