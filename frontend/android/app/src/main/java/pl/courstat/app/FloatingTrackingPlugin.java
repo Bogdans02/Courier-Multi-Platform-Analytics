@@ -1,10 +1,14 @@
 package pl.courstat.app;
 
 import android.Manifest;
+import android.app.Activity;
+import android.content.Context;
 import android.content.Intent;
+import android.media.projection.MediaProjectionManager;
 import android.net.Uri;
 import android.os.Build;
 import android.provider.Settings;
+import androidx.activity.result.ActivityResult;
 import androidx.core.app.NotificationManagerCompat;
 import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
@@ -12,6 +16,7 @@ import com.getcapacitor.PermissionState;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
+import com.getcapacitor.annotation.ActivityCallback;
 import com.getcapacitor.annotation.CapacitorPlugin;
 import com.getcapacitor.annotation.Permission;
 import com.getcapacitor.annotation.PermissionCallback;
@@ -105,6 +110,46 @@ public class FloatingTrackingPlugin extends Plugin {
                 pendingStart = null;
             }
             FloatingTrackingService.stopOverlay(getContext());
+            call.resolve();
+        });
+    }
+
+    // ---- Zapis ekranu (zgoda na całą zmianę) ----------------------------------
+
+    // Zgodę na zapis ekranu można pokazać tylko z Activity (systemowy dialog), nie z usługi.
+    // Dlatego pytamy tu, a wynik (resultCode + Intent) przekazujemy do usługi w afterCaptureConsent.
+    @PluginMethod public void startScreenCapture(PluginCall call) {
+        getActivity().runOnUiThread(() -> {
+            try {
+                MediaProjectionManager manager =
+                    (MediaProjectionManager) getContext().getSystemService(Context.MEDIA_PROJECTION_SERVICE);
+                startActivityForResult(call, manager.createScreenCaptureIntent(), "afterCaptureConsent");
+            } catch (Exception e) { call.reject("Nie można otworzyć zgody na zapis ekranu.", e); }
+        });
+    }
+
+    @ActivityCallback private void afterCaptureConsent(PluginCall call, ActivityResult result) {
+        if (call == null) return;
+        if (result.getResultCode() != Activity.RESULT_OK || result.getData() == null) {
+            call.reject("Brak zgody na zapis ekranu. Zrzut zamówienia nie zadziała.");
+            return;
+        }
+        Integer userId = call.getInt("userId"), shiftId = call.getInt("shiftId");
+        Long expiresAt = call.getLong("expiresAt");
+        if (userId == null || shiftId == null || userId <= 0 || shiftId <= 0
+            || expiresAt == null || expiresAt <= System.currentTimeMillis()) {
+            call.reject("Uruchom zapis ekranu z ważną sesją.");
+            return;
+        }
+        FloatingTrackingService.launchCapture(getContext(), userId, shiftId, expiresAt,
+            result.getResultCode(), result.getData(),
+            () -> call.resolve(new JSObject().put("active", true)),
+            message -> call.reject(message));
+    }
+
+    @PluginMethod public void stopScreenCapture(PluginCall call) {
+        getActivity().runOnUiThread(() -> {
+            FloatingTrackingService.stopCapture(getContext());
             call.resolve();
         });
     }
