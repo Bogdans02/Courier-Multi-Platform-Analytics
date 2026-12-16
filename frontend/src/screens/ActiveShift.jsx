@@ -21,6 +21,8 @@ export default function ActiveShift({ session, onSessionExpired }) {
   const [pending, setPending] = useState(false);
   const [trackingPending, setTrackingPending] = useState(false);
   const [error, setError] = useState('');
+  // Informacja (nie błąd) o zapisie ekranu — odmowa zgody nie przerywa zmiany.
+  const [captureNote, setCaptureNote] = useState('');
   const [reload, setReload] = useState(0);
   const [now, setNow] = useState(Date.now);
   // Aktywne platformy kuriera — do zbudowania przycisków licznika; null = wszystkie.
@@ -56,17 +58,28 @@ export default function ActiveShift({ session, onSessionExpired }) {
       if (shift) {
         await floatingTracking.stopTracking();
         await floatingTracking.stopGps();
+        await floatingTracking.stopScreenCapture();
         const { shift: completed } = await finishShift(session.token, shift.id);
         navigate(`/shifts/${completed.id}`, { state: { summary: true } });
       } else {
         const { shift: active } = await startShift(session.token);
         setShift(active);
         setNow(Date.now());
+        setCaptureNote('');
         // GPS startuje razem ze zmianą tylko gdy jest zgoda; brak zgody nie blokuje zmiany — km wpisze się ręcznie.
         try {
           const { granted } = await floatingTracking.canUseLocation();
           if (granted) await floatingTracking.startGps(session, active.id);
         } catch { /* kilometraż zostanie ręczny */ }
+        // Po GPS: zgoda na zapis ekranu (autoodczyt zamówień). Odmowa nie przerywa zmiany — zamówienia dodasz ręcznie.
+        try {
+          const capture = await floatingTracking.startScreenCapture(session, active.id);
+          if (floatingTracking.available && !capture.active) {
+            setCaptureNote('Autoodczyt zamówień niedostępny: brak zgody na zapis ekranu. Zamówienia dodasz ręcznie.');
+          }
+        } catch {
+          setCaptureNote('Autoodczyt zamówień niedostępny: brak zgody na zapis ekranu. Zamówienia dodasz ręcznie.');
+        }
       }
     } catch (error) {
       if (error.status === 401) onSessionExpired();
@@ -102,6 +115,7 @@ export default function ActiveShift({ session, onSessionExpired }) {
           </section>
           {shift && <GpsTrackingStatus session={session} shiftId={shift.id} />}
           {shift && <FloatingTrackingControl session={session} shiftId={shift.id} activePlatforms={activePlatforms} disabled={pending} onBusyChange={setTrackingPending} />}
+          {shift && captureNote && <p className="muted text-sm" role="status">{captureNote}</p>}
           {shift && <section className="card space-y-4">
             <h2 className="font-semibold">Bieżąca zmiana</h2>
             <dl className="grid grid-cols-2 gap-4 text-sm">
