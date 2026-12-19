@@ -65,6 +65,21 @@ test('browser fallback never invokes native overlay methods', async () => {
   assert.deepEqual((await tracker.getTrackingState(1, 12)).orderEvents, []);
   await tracker.stopTracking();
   await tracker.clearTrackingDraft(1, 12);
+  // Autoodczyt poza Androidem to no-op, bez dotykania mostka natywnego.
+  assert.deepEqual(await tracker.isScreenReaderEnabled(), { enabled: false });
+  await tracker.openAccessibilitySettings();
+});
+
+test('screen reader wrapper calls the native bridge on Android', async () => {
+  const calls = [];
+  const native = {
+    async isScreenReaderEnabled() { calls.push('check'); return { enabled: true }; },
+    async openAccessibilitySettings() { calls.push('open'); },
+  };
+  const tracker = createFloatingTracking({ platform: { isNativePlatform: () => true, getPlatform: () => 'android' }, native });
+  assert.deepEqual(await tracker.isScreenReaderEnabled(), { enabled: true });
+  await tracker.openAccessibilitySettings();
+  assert.deepEqual(calls, ['check', 'open']);
 });
 
 test('Android wrapper scopes draft to user and shift and passes session expiry without the JWT', async () => {

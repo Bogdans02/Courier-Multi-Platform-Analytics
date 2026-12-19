@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import { getSettings, saveSettings } from '../services/api/settings.js';
 import BackLink from '../components/BackLink.jsx';
+import ScreenReaderStatus from '../components/ScreenReaderStatus.jsx';
 import { settingsPayload, transportPayload, dailyGoalPayload, activePlatformsPayload, estimatedRate, formatRate } from '../utils/netSettings.js';
 import { platforms } from '../utils/platformEntries.js';
 
@@ -156,6 +157,7 @@ export default function Settings({ session, onSessionExpired }) {
       </fieldset>
     </form>}
     {message && <p role="status">{message}</p>}
+    <ScreenReaderStatus />
     <p><Link to="/dashboard" className="text-link">Przejdź do statystyk</Link></p>
   </>;
 }

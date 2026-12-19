@@ -25,6 +25,9 @@ export function createFloatingTracking({ platform = Capacitor, native = plugin }
       return native.startTracking({ userId: session.user.id, shiftId, expiresAt: sessionExpiry(session.token), platforms });
     },
     async stopTracking() { if (available) await native.stopTracking(); },
+    // Autoodczyt zamówień przez usługę dostępu. Poza Androidem po prostu niedostępny.
+    async isScreenReaderEnabled() { return available ? native.isScreenReaderEnabled() : { enabled: false }; },
+    async openAccessibilitySettings() { if (available) await native.openAccessibilitySettings(); },
     async getTrackingState(userId, shiftId) {
       return available ? { available: true, ...await native.getTrackingState({ userId, shiftId }) } : { ...unavailable };
     },

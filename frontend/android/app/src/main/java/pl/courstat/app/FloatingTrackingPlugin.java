@@ -1,6 +1,7 @@
 package pl.courstat.app;
 
 import android.Manifest;
+import android.content.ComponentName;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Build;
@@ -106,6 +107,35 @@ public class FloatingTrackingPlugin extends Plugin {
             }
             FloatingTrackingService.stopOverlay(getContext());
             call.resolve();
+        });
+    }
+
+    // ---- Autoodczyt zamówień (AccessibilityService) ---------------------------
+
+    @PluginMethod public void isScreenReaderEnabled(PluginCall call) {
+        call.resolve(new JSObject().put("enabled", readerEnabled()));
+    }
+
+    // Sprawdzamy w systemowej liście włączonych usług dostępu, czy jest nasz OrderReaderService.
+    // Rozbijamy listę po ':' i porównujemy przez ComponentName, nie podłańcuchem (dokładne dopasowanie).
+    private boolean readerEnabled() {
+        String enabled = Settings.Secure.getString(getContext().getContentResolver(),
+            Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES);
+        if (enabled == null) return false;
+        ComponentName ours = new ComponentName(getContext(), OrderReaderService.class);
+        for (String part : enabled.split(":")) {
+            ComponentName name = ComponentName.unflattenFromString(part);
+            if (name != null && name.equals(ours)) return true;
+        }
+        return false;
+    }
+
+    @PluginMethod public void openAccessibilitySettings(PluginCall call) {
+        getActivity().runOnUiThread(() -> {
+            try {
+                getActivity().startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS));
+                call.resolve(); // Status sprawdzimy po powrocie do aplikacji (resume w JS).
+            } catch (Exception e) { call.reject("Nie można otworzyć ustawień ułatwień dostępu.", e); }
         });
     }
 
