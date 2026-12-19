@@ -32,7 +32,7 @@ export function createShiftRepository(pool) {
     },
     async findActive(userId) {
       const { rows } = await pool.query(
-        `SELECT ${columns}, ${entryColumns} FROM shifts WHERE user_id = $1 AND status = 'active'`, [userId],
+        `SELECT ${columns}, ${entryColumns}, ${eventColumns} FROM shifts WHERE user_id = $1 AND status = 'active'`, [userId],
       );
       return rows[0];
     },
