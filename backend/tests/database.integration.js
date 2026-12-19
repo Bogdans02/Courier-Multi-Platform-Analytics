@@ -204,11 +204,15 @@ test('order events keep optional price and distance and reject negative values',
       VALUES ($1, 'wolt', '2026-10-01T18:00:00Z', 12.50, 3.40) RETURNING price, distance_km
     `, [shift.id]);
     assert.deepEqual(full, { price: '12.50', distance_km: '3.40' });
+    // Każdą oczekiwaną odmowę zamykamy w SAVEPOINT — odrzucony CHECK psuje transakcję,
+    // więc po nim wracamy do zapisanego punktu, żeby następne sprawdzenie szło w sprawnej transakcji.
     for (const column of ['price', 'distance_km']) {
+      await client.query('SAVEPOINT before_reject');
       await assert.rejects(client.query(`
         INSERT INTO order_events (shift_id, platform, clicked_at, ${column})
         VALUES ($1, 'glovo', '2026-10-01T19:00:00Z', -1)
       `, [shift.id]), { code: '23514' });
+      await client.query('ROLLBACK TO SAVEPOINT before_reject');
     }
   });
 });

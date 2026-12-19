@@ -118,8 +118,9 @@ test('a single order is added only to the owner active shift and read back with 
   const before = Date.now();
   const created = await request('/active/orders', { method: 'POST', body: { platform: 'glovo', price: '12.50', distanceKm: '3.4' } });
   assert.equal(created.status, 201);
+  // NUMERIC(10,2) zawsze zwraca dwa miejsca, więc '3.4' na wejściu czytamy jako '3.40'.
   assert.deepEqual({ ...created.body.order, clickedAt: null },
-    { platform: 'glovo', price: '12.50', distanceKm: '3.4', clickedAt: null });
+    { platform: 'glovo', price: '12.50', distanceKm: '3.40', clickedAt: null });
   assert.ok(new Date(created.body.order.clickedAt).getTime() >= before); // czas z zegara serwera
   // Drugie zamówienie bez ceny i dystansu — oba zostają puste, a czas można podać jawnie.
   const bare = await request('/active/orders', { method: 'POST', body: { platform: 'wolt', clickedAt: times.startedAt } });
