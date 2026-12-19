@@ -32,9 +32,19 @@ final class TrackingDraft {
         }
     }
 
+    // Ręczne +1 nie ma ceny ani kilometrów.
     void add(String platform, String clickedAt) throws JSONException {
+        add(platform, clickedAt, null, null);
+    }
+
+    // Autoodczyt dokłada cenę i kilometry (gdy rozpoznane). Pola pomijamy, gdy null —
+    // dlatego stare chernetki bez tych pól czytają się normalnie (po prostu ich nie mają).
+    void add(String platform, String clickedAt, String price, String distanceKm) throws JSONException {
         JSONArray events = read();
-        events.put(new JSONObject().put("platform", platform).put("clickedAt", clickedAt));
+        JSONObject event = new JSONObject().put("platform", platform).put("clickedAt", clickedAt);
+        if (price != null) event.put("price", price);
+        if (distanceKm != null) event.put("distanceKm", distanceKm);
+        events.put(event);
         save(events);
     }
 

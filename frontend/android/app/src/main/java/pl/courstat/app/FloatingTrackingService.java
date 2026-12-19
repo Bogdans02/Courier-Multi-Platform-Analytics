@@ -24,6 +24,7 @@ import android.os.Handler;
 import android.os.IBinder;
 import android.os.Looper;
 import android.provider.Settings;
+import android.util.Log;
 import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
@@ -68,6 +69,7 @@ public class FloatingTrackingService extends Service {
     private boolean accepting;      // overlay licznika aktywny
     private boolean gpsRunning;     // nasłuch GPS aktywny
     private String[] overlayPlatforms;  // aktywne platformy kuriera dla przycisków +1 (null = wszystkie)
+    private String pendingScreenText;   // tekst ekranu trzymany tylko na czas karty potwierdzenia
 
     /**
      * Przyciski "+1" do pokazania: zwraca pary {wartość, etykieta} dla aktywnych platform,
@@ -396,6 +398,10 @@ public class FloatingTrackingService extends Service {
         panel.setOrientation(LinearLayout.VERTICAL);
         panel.setPadding(dp(8), dp(8), dp(8), dp(8));
         panel.setBackground(background(false));
+        // Autoodczyt to główny sposób; przyciski +1 zostają jako ręczny zapas.
+        Button read = button("Odczytaj zamówienie");
+        read.setOnClickListener(v -> readOrder());
+        panel.addView(read);
         for (String[] entry : platformButtons(overlayPlatforms)) {
             String platform = entry[0];
             Button add = button(entry[1] + "   +1");
@@ -430,6 +436,123 @@ public class FloatingTrackingService extends Service {
             }
             showBubble();
         } catch (Exception e) { Toast.makeText(this, "Nie zapisano akcji. Spróbuj ponownie.", Toast.LENGTH_LONG).show(); }
+    }
+
+    // ---- Autoodczyt zamówienia ------------------------------------------------
+
+    private void readOrder() {
+        if (!OrderReaderService.isEnabled()) {
+            Toast.makeText(this, "Włącz CourStat w Ustawienia → Ułatwienia dostępu", Toast.LENGTH_LONG).show();
+            return;
+        }
+        OrderReaderService.ScreenText screen = OrderReaderService.readScreen();
+        if (screen == null || screen.text.isEmpty()) {
+            Toast.makeText(this, "Nie udało się odczytać ekranu zamówienia.", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        // ZAWSZE logujemy surowy tekst i pakiet — potrzebne do dostrojenia parsera po teście na telefonie.
+        Log.d("CourStatScreen", "pakiet: " + screen.packageName);
+        for (int i = 0; i < screen.text.length(); i += 1000) {
+            Log.d("CourStatScreen", screen.text.substring(i, Math.min(i + 1000, screen.text.length())));
+        }
+        pendingScreenText = screen.text;
+        String platform = OrderPlatforms.fromPackage(screen.packageName); // null = kurier wybierze w karcie
+        OrderScreenParser.ParsedOrder parsed = OrderScreenParser.parse(screen.text, platform);
+        showOrderCard(platform, parsed);
+    }
+
+    // Karta potwierdzenia: cena/km/zł-km, wybór platformy gdy nieznana, zapis albo ręczny zapas.
+    private void showOrderCard(String platform, OrderScreenParser.ParsedOrder parsed) {
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setPadding(dp(12), dp(12), dp(12), dp(12));
+        card.setBackground(background(false));
+
+        if (parsed == null) {
+            // Ceny nie rozpoznano — wracamy do zwykłego ręcznego +1 dla aktywnych platform.
+            card.addView(title("Nie rozpoznano zamówienia"));
+            for (String[] entry : platformButtons(overlayPlatforms)) {
+                String p = entry[0];
+                Button add = button(entry[1] + "   +1");
+                add.setOnClickListener(v -> record(p));
+                card.addView(add);
+            }
+            Button cancel = button("Anuluj");
+            cancel.setOnClickListener(v -> showBubble());
+            card.addView(cancel);
+        } else {
+            card.addView(title("Rozpoznano zamówienie"));
+            card.addView(summary(parsed));
+            if (platform == null) {
+                // Pakiet nieznany — kurier wskazuje platformę, a my parsujemy jeszcze raz z nią (km może się zmienić).
+                card.addView(title("Wybierz platformę:"));
+                for (String[] entry : platformButtons(overlayPlatforms)) {
+                    String p = entry[0];
+                    Button pick = button(entry[1]);
+                    pick.setOnClickListener(v -> {
+                        OrderScreenParser.ParsedOrder re = OrderScreenParser.parse(pendingScreenText, p);
+                        saveOrder(p, re != null ? re : parsed);
+                    });
+                    card.addView(pick);
+                }
+            } else {
+                Button save = button("Zapisz");
+                save.setOnClickListener(v -> saveOrder(platform, parsed));
+                card.addView(save);
+            }
+            Button cancel = button("Anuluj");
+            cancel.setOnClickListener(v -> showBubble());
+            card.addView(cancel);
+        }
+
+        android.widget.ScrollView scroll = new android.widget.ScrollView(this);
+        scroll.addView(card);
+        params.width = Math.min(dp(260), getResources().getDisplayMetrics().widthPixels - dp(32));
+        params.height = Math.min(dp(480), getResources().getDisplayMetrics().heightPixels - dp(80));
+        display(scroll);
+    }
+
+    private TextView title(String text) {
+        TextView view = new TextView(this);
+        view.setText(text);
+        view.setTextColor(Color.WHITE);
+        view.setTextSize(15);
+        view.setPadding(0, dp(4), 0, dp(4));
+        return view;
+    }
+
+    // "14,65 zł · 2,98 km\n4,92 zł/km" — bez km tylko cena, a zł/km liczymy gdy km > 0.
+    private TextView summary(OrderScreenParser.ParsedOrder parsed) {
+        StringBuilder sb = new StringBuilder(money(parsed.price)).append(" zł");
+        if (parsed.distanceKm != null) sb.append(" · ").append(money(parsed.distanceKm)).append(" km");
+        String perKm = perKm(parsed.price, parsed.distanceKm);
+        if (perKm != null) sb.append('\n').append(perKm).append(" zł/km");
+        TextView view = title(sb.toString());
+        view.setTextSize(17);
+        return view;
+    }
+
+    private void saveOrder(String platform, OrderScreenParser.ParsedOrder parsed) {
+        if (!isTracking(userId, shiftId)) { removeOverlay(); afterModeChange(); return; }
+        try {
+            SimpleDateFormat utc = new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.US);
+            utc.setTimeZone(TimeZone.getTimeZone("UTC"));
+            draft.add(platform, utc.format(new Date(System.currentTimeMillis())), parsed.price, parsed.distanceKm);
+            pendingScreenText = null;
+            showBubble();
+            Toast.makeText(this, "Zapisano " + money(parsed.price) + " zł", Toast.LENGTH_SHORT).show();
+        } catch (Exception e) { Toast.makeText(this, "Nie zapisano zamówienia. Spróbuj ponownie.", Toast.LENGTH_LONG).show(); }
+    }
+
+    // Formatowanie po polsku: kropka z parsera na przecinek do pokazania.
+    private String money(String value) { return value.replace('.', ','); }
+
+    // zł/km liczymy tylko gdy jest dodatni dystans; dwa miejsca, przecinek do pokazania.
+    private String perKm(String price, String distanceKm) {
+        if (distanceKm == null) return null;
+        double km = Double.parseDouble(distanceKm);
+        if (km <= 0) return null;
+        return String.format(Locale.US, "%.2f", Double.parseDouble(price) / km).replace('.', ',');
     }
 
     private void removeOverlayView() {
