@@ -154,6 +154,25 @@ test('a failed event INSERT rolls back shift, platform entries and replacement e
   assert.deepEqual(result.body.shift.orderEvents, []);
 });
 
+test('saving a shift stores order price and distance and reads them back; mixed and missing values stay null', async () => {
+  const shift = await completedShift();
+  const orderEvents = [
+    { platform: 'glovo', clickedAt: times.startedAt, price: '14.65', distanceKm: '2.98' },
+    { platform: 'glovo', clickedAt: '2026-10-10T09:00:00.000Z', price: '10.00' }, // bez km → distanceKm null
+    { platform: 'wolt', clickedAt: '2026-10-10T09:30:00.000Z' }, // ręczny +1 → oba null
+  ];
+  const saved = (await request(`/${shift.id}`, { method: 'PUT', body: { ...times, orderEvents } })).body.shift;
+  assert.deepEqual(saved.orderEvents, [
+    { platform: 'glovo', clickedAt: times.startedAt, price: '14.65', distanceKm: '2.98' },
+    { platform: 'glovo', clickedAt: '2026-10-10T09:00:00.000Z', price: '10.00', distanceKm: null },
+    { platform: 'wolt', clickedAt: '2026-10-10T09:30:00.000Z', price: null, distanceKm: null },
+  ]);
+  assert.deepEqual((await request(`/${shift.id}`)).body.shift.orderEvents, saved.orderEvents);
+  // Zła cena w zdarzeniu jest odrzucana przez walidację.
+  assert.equal((await request(`/${shift.id}`, { method: 'PUT',
+    body: { ...times, orderEvents: [{ platform: 'glovo', clickedAt: times.startedAt, price: '1.234' }] } })).status, 400);
+});
+
 test('start uses the authenticated owner and server time; only one active shift per account', async () => {
   assert.deepEqual((await request('/active')).body, { shift: null });
   const beforeStart = Date.now();

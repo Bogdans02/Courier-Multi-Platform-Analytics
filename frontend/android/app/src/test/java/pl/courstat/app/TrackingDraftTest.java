@@ -57,6 +57,30 @@ public class TrackingDraftTest {
         assertFalse(first.exists());
     }
 
+    @Test public void autoReadStoresPriceAndDistanceWhileManualClickHasNeither() throws Exception {
+        SharedPreferences preferences = storage(new HashMap<>(), true);
+        TrackingDraft draft = new TrackingDraft(preferences, 1, 12);
+        // Autoodczyt: cena i kilometry zapisane.
+        draft.add("glovo", "2026-11-01T10:00:00.000Z", "14.65", "2.98");
+        // Ręczne +1: bez ceny i kilometrów (pól po prostu nie ma).
+        draft.add("wolt", "2026-11-01T10:01:00.000Z");
+        var saved = new TrackingDraft(preferences, 1, 12).read();
+        assertEquals("14.65", saved.getJSONObject(0).getString("price"));
+        assertEquals("2.98", saved.getJSONObject(0).getString("distanceKm"));
+        assertFalse(saved.getJSONObject(1).has("price"));
+        assertFalse(saved.getJSONObject(1).has("distanceKm"));
+    }
+
+    @Test public void oldDraftWithoutPriceOrDistanceStillReads() throws Exception {
+        Map<String, String> values = new HashMap<>();
+        // Stary format chernetki — same platform i clickedAt, bez nowych pól.
+        values.put("1:12", "[{\"platform\":\"glovo\",\"clickedAt\":\"2026-11-01T10:00:00.000Z\"}]");
+        TrackingDraft draft = new TrackingDraft(storage(values, true), 1, 12);
+        assertEquals(1, draft.read().length());
+        assertEquals("glovo", draft.read().getJSONObject(0).getString("platform"));
+        assertFalse(draft.read().getJSONObject(0).has("price"));
+    }
+
     @Test public void failedDiskWriteIsReportedAndDoesNotAcknowledgeAClick() throws Exception {
         TrackingDraft draft = new TrackingDraft(storage(new HashMap<>(), false), 1, 12);
         assertThrows(IllegalStateException.class, () -> draft.add("wolt", "2026-11-01T10:00:00.000Z"));

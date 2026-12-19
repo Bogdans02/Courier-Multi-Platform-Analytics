@@ -10,11 +10,27 @@ test('order events validate actual platforms and canonical click timestamps inde
   const result = validateShiftUpdate({ ...valid, orderEvents: [event] });
   assert.equal(result.orderEvents[0].clickedAt.toISOString(), event.clickedAt);
   assert.equal(result.orderEvents[0].platform, 'wolt');
+  // Ręczne +1 nie ma ceny ani kilometrów — zostają puste.
+  assert.equal(result.orderEvents[0].price, null);
+  assert.equal(result.orderEvents[0].distanceKm, null);
   assert.equal(validateShiftUpdate(valid).orderEvents, undefined);
   assert.deepEqual(validateShiftUpdate({ ...valid, orderEvents: [] }).orderEvents, []);
   for (const orderEvents of [null, {}, [null], [{ ...event, platform: 'unknown' }],
     ...['invalid', '2026-02-30T08:00:00.000Z', '2026-10-10T08:00:00', null].map((clickedAt) => [{ ...event, clickedAt }])]) {
     assert.throws(() => validateShiftUpdate({ ...valid, orderEvents }), { status: 400 });
+  }
+});
+
+test('order events accept optional price and distance and reject malformed values', () => {
+  const event = { platform: 'glovo', clickedAt: valid.startedAt, price: '14.65', distanceKm: '2.98' };
+  const result = validateShiftUpdate({ ...valid, orderEvents: [event] });
+  assert.equal(result.orderEvents[0].price, '14.65');
+  assert.equal(result.orderEvents[0].distanceKm, '2.98');
+  // Liczby też są akceptowane i normalizowane do tekstu.
+  assert.equal(validateShiftUpdate({ ...valid, orderEvents: [{ ...event, price: 0 }] }).orderEvents[0].price, '0');
+  for (const bad of [-1, '', true, '1.234', '100000000']) {
+    assert.throws(() => validateShiftUpdate({ ...valid, orderEvents: [{ ...event, price: bad }] }), { status: 400 });
+    assert.throws(() => validateShiftUpdate({ ...valid, orderEvents: [{ ...event, distanceKm: bad }] }), { status: 400 });
   }
 });
 

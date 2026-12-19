@@ -55,6 +55,25 @@ test('click events seed only used platforms; manual final counts do not create t
   assert.deepEqual(withOrderEvents({ platformEntries: entries }, null), { platformEntries: entries });
 });
 
+test('earnings sum from prices only when every order of a platform has a price', () => {
+  // Wszystkie zamówienia Glovo mają cenę → suma (w groszach, bez błędu 0.1+0.2); Wolt bez ceny → puste do ręcznego wpisu.
+  const events = [
+    { platform: 'glovo', clickedAt: '2026-11-01T10:00:00.000Z', price: '14.65' },
+    { platform: 'glovo', clickedAt: '2026-11-01T10:05:00.000Z', price: '10.00' },
+    { platform: 'wolt', clickedAt: '2026-11-01T10:10:00.000Z' },
+  ];
+  assert.deepEqual(entriesFromOrderEvents(events), [
+    { platform: 'glovo', earningsGross: '24.65', ordersCount: '2' },
+    { platform: 'wolt', earningsGross: '', ordersCount: '1' },
+  ]);
+  // Jedno zamówienie Glovo bez ceny → cała platforma wraca do ręcznego wpisu.
+  const mixed = [
+    { platform: 'glovo', clickedAt: '2026-11-01T10:00:00.000Z', price: '14.65' },
+    { platform: 'glovo', clickedAt: '2026-11-01T10:05:00.000Z' },
+  ];
+  assert.deepEqual(entriesFromOrderEvents(mixed), [{ platform: 'glovo', earningsGross: '', ordersCount: '2' }]);
+});
+
 test('browser fallback never invokes native overlay methods', async () => {
   const native = new Proxy({}, { get() { assert.fail('Native bridge must not be used in browser'); } });
   const tracker = createFloatingTracking({ platform: { isNativePlatform: () => false }, native });
