@@ -4,4 +4,5 @@
     <string name="title_activity_main">CourStat</string>
     <string name="package_name">pl.courstat.app</string>
     <string name="custom_url_scheme">pl.courstat.app</string>
+    <string name="accessibility_description">CourStat odczytuje tekst z ekranu zamówienia (cenę i kilometry) tylko po naciśnięciu przycisku. Nie klika za Ciebie i nie zapisuje ekranu.</string>
 </resources>
