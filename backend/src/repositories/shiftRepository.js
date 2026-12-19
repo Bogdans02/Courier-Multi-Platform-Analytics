@@ -85,8 +85,9 @@ export function createShiftRepository(pool) {
           if (orderEvents !== undefined) {
             await client.query('DELETE FROM order_events WHERE shift_id = $1', [id]);
             for (const event of orderEvents) {
-              await client.query('INSERT INTO order_events (shift_id, platform, clicked_at) VALUES ($1, $2, $3)',
-                [id, event.platform, event.clickedAt]);
+              await client.query(
+                'INSERT INTO order_events (shift_id, platform, clicked_at, price, distance_km) VALUES ($1, $2, $3, $4, $5)',
+                [id, event.platform, event.clickedAt, event.price, event.distanceKm]);
             }
           }
         }
