@@ -25,12 +25,6 @@ export function createFloatingTracking({ platform = Capacitor, native = plugin }
       return native.startTracking({ userId: session.user.id, shiftId, expiresAt: sessionExpiry(session.token), platforms });
     },
     async stopTracking() { if (available) await native.stopTracking(); },
-    // Zapis ekranu do autoodczytu zamówień — zgoda brana raz na całą zmianę, jak GPS.
-    async startScreenCapture(session, shiftId) {
-      if (!available) return { active: false };
-      return native.startScreenCapture({ userId: session.user.id, shiftId, expiresAt: sessionExpiry(session.token) });
-    },
-    async stopScreenCapture() { if (available) await native.stopScreenCapture(); },
     async getTrackingState(userId, shiftId) {
       return available ? { available: true, ...await native.getTrackingState({ userId, shiftId }) } : { ...unavailable };
     },

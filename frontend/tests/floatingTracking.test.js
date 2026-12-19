@@ -65,23 +65,6 @@ test('browser fallback never invokes native overlay methods', async () => {
   assert.deepEqual((await tracker.getTrackingState(1, 12)).orderEvents, []);
   await tracker.stopTracking();
   await tracker.clearTrackingDraft(1, 12);
-  // Zapis ekranu poza Androidem to no-op, bez dotykania mostka natywnego.
-  assert.deepEqual(await tracker.startScreenCapture({}, 12), { active: false });
-  await tracker.stopScreenCapture();
-});
-
-test('screen capture wrapper passes account, shift and session expiry on Android', async () => {
-  const calls = [];
-  const native = {
-    async startScreenCapture(options) { calls.push(['start', options]); return { active: true }; },
-    async stopScreenCapture() { calls.push(['stop']); },
-  };
-  const tracker = createFloatingTracking({ platform: { isNativePlatform: () => true, getPlatform: () => 'android' }, native });
-  const token = `header.${btoa(JSON.stringify({ exp: 2000000000 }))}.signature`;
-  const result = await tracker.startScreenCapture({ token, user: { id: 7 } }, 12);
-  assert.deepEqual(result, { active: true });
-  await tracker.stopScreenCapture();
-  assert.deepEqual(calls, [['start', { userId: 7, shiftId: 12, expiresAt: 2000000000000 }], ['stop']]);
 });
 
 test('Android wrapper scopes draft to user and shift and passes session expiry without the JWT', async () => {

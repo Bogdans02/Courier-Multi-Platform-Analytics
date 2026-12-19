@@ -13,18 +13,11 @@ import android.content.pm.ServiceInfo;
 import android.content.res.Configuration;
 import android.content.res.ColorStateList;
 import android.graphics.Color;
-import android.graphics.Bitmap;
 import android.graphics.PixelFormat;
 import android.graphics.drawable.GradientDrawable;
-import android.hardware.display.DisplayManager;
-import android.hardware.display.VirtualDisplay;
 import android.location.Location;
 import android.location.LocationListener;
 import android.location.LocationManager;
-import android.media.Image;
-import android.media.ImageReader;
-import android.media.projection.MediaProjection;
-import android.media.projection.MediaProjectionManager;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
@@ -55,10 +48,8 @@ public class FloatingTrackingService extends Service {
     private static final String CHANNEL = "floating_orders";
     private static final String ACTION_OVERLAY = "overlay";
     private static final String ACTION_GPS = "gps";
-    private static final String ACTION_CAPTURE = "capture";
     private static final String ACTION_STOP_OVERLAY = "stop_overlay";
     private static final String ACTION_STOP_GPS = "stop_gps";
-    private static final String ACTION_STOP_CAPTURE = "stop_capture";
     // GPS co ~5 s / 15 m wystarcza dla kilometrażu kuriera, a nie wyczerpuje baterii jak ciągły strumień.
     private static final long GPS_MIN_INTERVAL_MS = 5000;
     private static final float GPS_MIN_DISTANCE_M = 15f;
@@ -76,14 +67,7 @@ public class FloatingTrackingService extends Service {
     private long expiresAt;
     private boolean accepting;      // overlay licznika aktywny
     private boolean gpsRunning;     // nasłuch GPS aktywny
-    private boolean capturing;      // sesja zapisu ekranu aktywna
     private String[] overlayPlatforms;  // aktywne platformy kuriera dla przycisków +1 (null = wszystkie)
-    // Jedna sesja MediaProjection = jedna zgoda użytkownika na całą zmianę. VirtualDisplay i ImageReader
-    // żyją cały czas, ale kadr czytamy TYLKO na żądanie (captureFrame) — bez ciągłego strumienia, dla baterii.
-    private MediaProjection projection;
-    private MediaProjection.Callback projectionCallback;
-    private VirtualDisplay virtualDisplay;
-    private ImageReader imageReader;
 
     /**
      * Przyciski "+1" do pokazania: zwraca pary {wartość, etykieta} dla aktywnych platform,
@@ -118,19 +102,6 @@ public class FloatingTrackingService extends Service {
 
     static void launchGps(Context context, int user, int shift, long expiry, Runnable success, Consumer<String> failure) {
         launch(context, ACTION_GPS, user, shift, expiry, null, success, failure);
-    }
-
-    // Zgoda na zapis ekranu przychodzi z Activity jako resultCode + Intent — niesiemy je do usługi w extrach.
-    static void launchCapture(Context context, int user, int shift, long expiry, int resultCode, Intent data,
-                              Runnable success, Consumer<String> failure) {
-        started = success;
-        failed = failure;
-        try {
-            Intent intent = new Intent(context, FloatingTrackingService.class).setAction(ACTION_CAPTURE)
-                .putExtra("userId", user).putExtra("shiftId", shift).putExtra("expiresAt", expiry)
-                .putExtra("resultCode", resultCode).putExtra("resultData", data);
-            ContextCompat.startForegroundService(context, intent);
-        } catch (Exception e) { finishStart(e.getMessage()); }
     }
 
     private static void launch(Context context, String action, int user, int shift, long expiry,
@@ -179,26 +150,18 @@ public class FloatingTrackingService extends Service {
         }
     }
 
-    static void stopCapture(Context context) {
-        if (instance != null) {
-            instance.stopScreenCapture();
-            instance.afterModeChange();
-        }
-    }
-
     @Override public int onStartCommand(Intent intent, int flags, int startId) {
         if (intent == null || intent.getAction() == null) { stopIfIdle(); return START_NOT_STICKY; }
         String action = intent.getAction();
         if (ACTION_STOP_OVERLAY.equals(action)) { removeOverlay(); afterModeChange(); return START_NOT_STICKY; }
         if (ACTION_STOP_GPS.equals(action)) { stopLocationUpdates(); afterModeChange(); return START_NOT_STICKY; }
-        if (ACTION_STOP_CAPTURE.equals(action)) { stopScreenCapture(); afterModeChange(); return START_NOT_STICKY; }
 
         int newUser = intent.getIntExtra("userId", 0);
         int newShift = intent.getIntExtra("shiftId", 0);
         long newExpiry = intent.getLongExtra("expiresAt", 0);
         // startForegroundService wymaga startForeground w kilka sekund — spełniamy tę obietnicę zanim
         // cokolwiek sprawdzimy, inaczej system wyrzuca wyjątek. Gdy dane są złe, zaraz kończymy usługę.
-        if (instance != this) { accepting = false; gpsRunning = false; capturing = false; }
+        if (instance != this) { accepting = false; gpsRunning = false; }
         ensureForeground(action);
         try {
             if (newUser <= 0 || newShift <= 0 || newExpiry <= System.currentTimeMillis()) {
@@ -208,7 +171,6 @@ public class FloatingTrackingService extends Service {
             if (instance == this && (newUser != userId || newShift != shiftId)) {
                 removeOverlay();
                 stopLocationUpdates();
-                stopScreenCapture();
             }
             userId = newUser;
             shiftId = newShift;
@@ -221,9 +183,6 @@ public class FloatingTrackingService extends Service {
                 startOverlay();
             }
             else if (ACTION_GPS.equals(action)) startGps();
-            else if (ACTION_CAPTURE.equals(action)) {
-                startScreenCapture(intent.getIntExtra("resultCode", 0), intent.getParcelableExtra("resultData"));
-            }
             refreshNotification();
 
             handler.removeCallbacks(this::checkSession);
@@ -247,7 +206,6 @@ public class FloatingTrackingService extends Service {
             // z typem uruchamianego teraz — "location" tylko gdy mamy zgodę (plugin pilnuje tego przy GPS).
             int type = 0;
             if (gpsRunning || ACTION_GPS.equals(action)) type |= ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION;
-            if (capturing || ACTION_CAPTURE.equals(action)) type |= ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION;
             if (accepting || ACTION_OVERLAY.equals(action) || type == 0) type |= ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE;
             startForeground(15, notification(), type);
         } else {
@@ -316,98 +274,17 @@ public class FloatingTrackingService extends Service {
         gpsRunning = false;
     }
 
-    // ---- Tryb zapisu ekranu (MediaProjection) ---------------------------------
-
-    private void startScreenCapture(int resultCode, Intent data) {
-        if (data == null) throw new IllegalStateException("Brak danych zgody na zapis ekranu.");
-        stopScreenCapture(); // nowa zgoda zastępuje poprzednią sesję
-        MediaProjectionManager manager =
-            (MediaProjectionManager) getSystemService(Context.MEDIA_PROJECTION_SERVICE);
-        projection = manager.getMediaProjection(resultCode, data);
-        if (projection == null) throw new IllegalStateException("Nie udało się rozpocząć zapisu ekranu.");
-        // Callback jest wymagany na nowszych Androidach; gdy system zatrzyma sesję, sprzątamy po sobie.
-        projectionCallback = new MediaProjection.Callback() {
-            @Override public void onStop() { handler.post(() -> { stopScreenCapture(); afterModeChange(); }); }
-        };
-        projection.registerCallback(projectionCallback, handler);
-        int width = getResources().getDisplayMetrics().widthPixels;
-        int height = getResources().getDisplayMetrics().heightPixels;
-        int density = getResources().getDisplayMetrics().densityDpi;
-        // maxImages = 2 wystarcza: kadr bierzemy tylko na żądanie i od razu zwalniamy, bez kolejki.
-        imageReader = ImageReader.newInstance(width, height, PixelFormat.RGBA_8888, 2);
-        virtualDisplay = projection.createVirtualDisplay("CourStatCapture", width, height, density,
-            DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR, imageReader.getSurface(), null, handler);
-        capturing = true;
-    }
-
-    /**
-     * Bierze DOKŁADNIE JEDEN kadr z ImageReadera na żądanie i zwraca go jako Bitmap (albo null).
-     * To jedyne miejsce, które czyta ekran — między kliknięciami nic się nie renderuje (bateria).
-     * Wywołujący musi zwolnić Bitmapę (recycle), gdy już jej nie potrzebuje.
-     */
-    private Bitmap captureFrame() {
-        if (imageReader == null) return null;
-        Image image = imageReader.acquireLatestImage();
-        if (image == null) return null; // kadr mógł jeszcze nie dotrzeć — wołający spróbuje ponownie
-        try {
-            Image.Plane plane = image.getPlanes()[0];
-            int width = image.getWidth();
-            int height = image.getHeight();
-            // rowStride bywa większy od width*4 (wyrównanie) — kompensujemy dodatkowymi pikselami.
-            int rowPadding = plane.getRowStride() - plane.getPixelStride() * width;
-            Bitmap bitmap = Bitmap.createBitmap(width + rowPadding / plane.getPixelStride(), height, Bitmap.Config.ARGB_8888);
-            bitmap.copyPixelsFromBuffer(plane.getBuffer());
-            return rowPadding == 0 ? bitmap : Bitmap.createBitmap(bitmap, 0, 0, width, height);
-        } finally {
-            image.close(); // ZAWSZE zwalniamy Image od razu, inaczej ImageReader się zapcha
-        }
-    }
-
-    // Tymczasowa weryfikacja kroku 2b: pokaż tylko rozmiar złapanego kadru. W kroku 2c zastąpi to OCR + karta.
-    private void captureFrameForTest() {
-        if (!capturing || imageReader == null) {
-            Toast.makeText(this, "Zrzut niedostępny: brak zgody na zapis ekranu", Toast.LENGTH_SHORT).show();
-            return;
-        }
-        Bitmap frame = captureFrame();
-        if (frame == null) {
-            // Pierwszy kadr czasem nie zdąży — jedna ponowna próba po chwili.
-            handler.postDelayed(() -> {
-                Bitmap retry = captureFrame();
-                if (retry == null) { Toast.makeText(this, "Nie udało się złapać kadru.", Toast.LENGTH_SHORT).show(); return; }
-                Toast.makeText(this, "Zrzut: " + retry.getWidth() + "x" + retry.getHeight(), Toast.LENGTH_SHORT).show();
-                retry.recycle();
-            }, 150);
-            return;
-        }
-        Toast.makeText(this, "Zrzut: " + frame.getWidth() + "x" + frame.getHeight(), Toast.LENGTH_SHORT).show();
-        frame.recycle(); // na tym kroku kadru nie zapisujemy ani nie wysyłamy — od razu zwalniamy
-    }
-
-    private void stopScreenCapture() {
-        if (virtualDisplay != null) { virtualDisplay.release(); virtualDisplay = null; }
-        if (imageReader != null) { imageReader.close(); imageReader = null; }
-        if (projection != null) {
-            if (projectionCallback != null) projection.unregisterCallback(projectionCallback);
-            projection.stop();
-            projection = null;
-        }
-        projectionCallback = null;
-        capturing = false;
-    }
-
     // ---- Wspólne --------------------------------------------------------------
 
     private void afterModeChange() {
         if (instance != this) return;
-        if (!accepting && !gpsRunning && !capturing) { stopIfIdle(); return; }
+        if (!accepting && !gpsRunning) { stopIfIdle(); return; }
         refreshNotification();
     }
 
     private void stopIfIdle() {
         removeOverlay();
         stopLocationUpdates();
-        stopScreenCapture();
         stopSelf();
     }
 
@@ -423,7 +300,7 @@ public class FloatingTrackingService extends Service {
             afterModeChange();
             return;
         }
-        if (!accepting && !gpsRunning && !capturing) { stopIfIdle(); return; }
+        if (!accepting && !gpsRunning) { stopIfIdle(); return; }
         handler.postDelayed(this::checkSession, Math.min(5000, expiresAt - System.currentTimeMillis()));
     }
 
@@ -530,11 +407,6 @@ public class FloatingTrackingService extends Service {
         undo.setAlpha(undo.isEnabled() ? 1f : 0.45f);
         undo.setOnClickListener(v -> record(null));
         panel.addView(undo);
-        // Tymczasowy przycisk kroku 2b — sprawdza, że kadr ekranu da się złapać. W kroku 2c zastąpi go OCR + karta.
-        // Zawsze widoczny; gdy zapis ekranu nie jest aktywny, kliknięcie tylko informuje przez Toast.
-        Button shot = button("Zrzut ekranu (test)");
-        shot.setOnClickListener(v -> captureFrameForTest());
-        panel.addView(shot);
         Button collapse = button("Zwiń");
         collapse.setOnClickListener(v -> showBubble());
         panel.addView(collapse);
@@ -578,7 +450,6 @@ public class FloatingTrackingService extends Service {
         handler.removeCallbacksAndMessages(null);
         removeOverlay();
         stopLocationUpdates();
-        stopScreenCapture();
         if (instance == this) instance = null;
         stopForeground(STOP_FOREGROUND_REMOVE);
         super.onDestroy();
