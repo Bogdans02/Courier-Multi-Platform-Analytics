@@ -1,51 +1,56 @@
 import { useState } from 'react';
-import useAnalyticsDetails from '../hooks/useAnalyticsDetails.js';
-import AnalyticsEfficiency from './AnalyticsEfficiency.jsx';
+import { getDetails, getOrders } from '../services/api/analytics.js';
+import useAnalyticsData from '../hooks/useAnalyticsData.js';
+import DashboardSummary from './DashboardSummary.jsx';
+import AnalyticsEarningsChart from './AnalyticsEarningsChart.jsx';
+import AnalyticsWaterfall from './AnalyticsWaterfall.jsx';
 import AnalyticsPlatforms from './AnalyticsPlatforms.jsx';
-import AnalyticsHourlyActivity from './AnalyticsHourlyActivity.jsx';
-import AnalyticsDetails from './AnalyticsDetails.jsx';
-import IncompleteShiftsNotice from './IncompleteShiftsNotice.jsx';
+import AnalyticsOrders from './AnalyticsOrders.jsx';
+import AnalyticsEfficiency from './AnalyticsEfficiency.jsx';
+import AnalyticsHeatmap from './AnalyticsHeatmap.jsx';
 
-export default function AdvancedAnalytics({ token, selection, mode = 'gross', onSessionExpired, summary, showIncompleteWarning = true }) {
-  const [platform, setPlatform] = useState('all');
-  const [tableKind, setTableKind] = useState('trend');
+const loadDetails = (token, selection, signal, mode) =>
+  getDetails(token, selection, 'all', signal, mode).then(({ details }) => details);
+// Zamówienia są zawsze brutto, dlatego nie wysyłamy trybu.
+const loadOrders = (token, selection, signal) =>
+  getOrders(token, selection, signal).then(({ orders }) => orders);
+
+function RequestStatus({ result, loadingText }) {
+  if (result.status === 'loading') return <p role="status">{loadingText}</p>;
+  if (result.status === 'error') return <div>
+    <p role="alert">{result.message}</p>
+    <button type="button" className="button-secondary mt-2" onClick={result.retry}>Spróbuj ponownie</button>
+  </div>;
+  return null;
+}
+
+// Treść dwóch zakładek. Oba zapytania startują od razu, więc przełączanie zakładek nie czeka na serwer.
+export default function AdvancedAnalytics({ token, summary, mode, tab, onSessionExpired }) {
   const [platformMetric, setPlatformMetric] = useState('earnings');
-  const [eventPlatform, setEventPlatform] = useState('all');
-  const calendar = selection?.kind;
-  const asOf = selection?.asOf;
-  const global = useAnalyticsDetails({ token, selection, mode, platform: 'all', onSessionExpired });
-  const filtered = useAnalyticsDetails({ token, selection, mode, platform, onSessionExpired,
-    enabled: platform !== 'all' && global.status === 'success' });
-  const hourlyFiltered = useAnalyticsDetails({ token, selection, mode, platform: 'all', eventPlatform, onSessionExpired,
-    enabled: eventPlatform !== 'all' && global.status === 'success' });
-  const current = platform === 'all' || global.status !== 'success' ? global : filtered;
-  const hourly = eventPlatform === 'all' || global.status !== 'success' ? global : hourlyFiltered;
+  const selection = summary?.selection;
+  const detailsResult = useAnalyticsData({ load: loadDetails, token, selection, mode, onSessionExpired });
+  const ordersResult = useAnalyticsData({ load: loadOrders, token, selection, mode, onSessionExpired });
+  if (!summary) return null;
+  const details = detailsResult.data;
+  const orders = ordersResult.data;
 
-  if (!calendar || !asOf) return null;
-  const details = current.details;
-  return <>
-    {details && showIncompleteWarning && <IncompleteShiftsNotice count={details.incompleteShiftCount} />}
-
-    {global.status === 'loading' && <p role="status">Wczytywanie wykresów...</p>}
-    {global.status === 'error' && <div>
-      <p role="alert">{global.message}</p>
-      <button type="button" className="button-secondary mt-2" onClick={global.retry}>Spróbuj ponownie</button>
-    </div>}
-
-    {/* Gdzie się opłaca — porównanie platform. */}
-    {global.details && <AnalyticsPlatforms rows={global.details.platforms} mode={global.details.mode}
+  if (tab === 'profitability') return <>
+    <DashboardSummary summary={summary} />
+    <RequestStatus result={detailsResult} loadingText="Wczytywanie wykresów..." />
+    {details && <AnalyticsEarningsChart details={details} selection={selection} range={summary.availableRange} />}
+    <AnalyticsWaterfall summary={summary} />
+    {details && <AnalyticsPlatforms rows={details.platforms} mode={details.mode}
       metricKey={platformMetric} onMetricChange={setPlatformMetric} />}
+  </>;
 
-    {/* Kiedy wychodzić — dni tygodnia i godziny. */}
-    {global.details && <section className="analytics-section" aria-labelledby="analytics-when-title">
+  return <>
+    <RequestStatus result={ordersResult} loadingText="Wczytywanie zamówień..." />
+    {orders && <AnalyticsOrders orders={orders} mode={mode} />}
+    <section className="analytics-section" aria-labelledby="analytics-when-title">
       <h2 id="analytics-when-title" className="analytics-section-title">Kiedy wychodzić</h2>
-      <AnalyticsEfficiency details={global.details} />
-    </section>}
-    <AnalyticsHourlyActivity activity={hourly.details?.hourlyActivity} status={hourly.status} message={hourly.message}
-      eventPlatform={eventPlatform} onEventPlatformChange={setEventPlatform} onRetry={hourly.retry} />
-
-    {/* Pełne liczby dla zainteresowanych — zwinięte. */}
-    <AnalyticsDetails summary={summary} result={current} platform={platform} onPlatformChange={setPlatform}
-      tableKind={tableKind} onTableKindChange={setTableKind} calendar={calendar} />
+      <RequestStatus result={detailsResult} loadingText="Wczytywanie wykresów..." />
+      {details && <AnalyticsEfficiency details={details} />}
+      {orders?.pricedOrderCount > 0 && <AnalyticsHeatmap cells={orders.valueHeatmap} />}
+    </section>
   </>;
 }

@@ -7,11 +7,9 @@ import { platforms } from '../src/utils/platformEntries.js';
 
 let server;
 let Platforms;
-let DataTable;
 before(async () => {
   server = await createTestServer(close => after(close, { timeout: CLEANUP_TIMEOUT_MS }));
   Platforms = (await server.ssrLoadModule('/src/components/AnalyticsPlatforms.jsx')).default;
-  DataTable = (await server.ssrLoadModule('/src/components/AnalyticsDataTable.jsx')).default;
 }, { timeout: SETUP_TIMEOUT_MS });
 
 function fixture() {
@@ -95,15 +93,4 @@ test('estimated net formats backend money/shares without deriving shares from ro
   assert.match(row(zeroNet, 'glovo'), /0,00.*?zł[\s\S]*Brak podstawy/);
   assert.doesNotMatch(zeroNet, /platform-share-track/);
   assert.equal(render(gross, 'orders'), render(fullyDeducted, 'orders', 'estimated_net'));
-});
-
-test('the existing detailed platform table keeps counts, earnings/order and both backend shares without platform hourly metrics', () => {
-  const markup = renderToStaticMarkup(createElement(DataTable, {
-    title: 'Platformy', kind: 'platforms', rows: fixture(), mode: 'gross', platform: 'all',
-  }));
-  for (const title of ['Zmiany', 'Zamówienia', 'Zł/zamówienie', 'Udział zarobków', 'Udział zamówień']) {
-    assert.ok(markup.includes(title));
-  }
-  assert.match(markup, /4,76%/);
-  assert.doesNotMatch(markup, /Zł\/h|Dostawy\/h|Czas pracy|Zł\/km/);
 });

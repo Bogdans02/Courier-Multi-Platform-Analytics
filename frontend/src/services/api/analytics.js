@@ -6,12 +6,15 @@ export async function getSummary(token, selection, signal, mode = 'gross') {
   return requestAnalytics(token, `summary?${analyticsQuery(selection, mode)}`, signal);
 }
 
-export async function getDetails(token, selection, platform, signal, mode = 'gross', eventPlatform) {
-  return requestAnalytics(token,
-    `details?${analyticsQuery(selection, mode, platform, eventPlatform)}`, signal);
+export async function getDetails(token, selection, platform, signal, mode = 'gross') {
+  return requestAnalytics(token, `details?${analyticsQuery(selection, mode, platform)}`, signal);
 }
 
-function analyticsQuery(selection, mode, platform, eventPlatform) {
+export async function getOrders(token, selection, signal) {
+  return requestAnalytics(token, `orders?${analyticsQuery(selection, 'gross')}`, signal);
+}
+
+function analyticsQuery(selection, mode, platform) {
   const query = new URLSearchParams();
   if (typeof selection === 'string') query.set('period', selection);
   else {
@@ -20,7 +23,6 @@ function analyticsQuery(selection, mode, platform, eventPlatform) {
     if (selection.asOf) query.set('asOf', selection.asOf);
   }
   if (platform !== undefined) query.set('platform', platform);
-  if (eventPlatform !== undefined) query.set('eventPlatform', eventPlatform);
   if (mode !== 'gross') query.set('mode', mode);
   return query.toString();
 }

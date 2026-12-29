@@ -1,8 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import { getSummary } from '../services/api/analytics.js';
-import DashboardSummary from '../components/DashboardSummary.jsx';
-import AnalyticsWaterfall from '../components/AnalyticsWaterfall.jsx';
 import IncompleteShiftsNotice from '../components/IncompleteShiftsNotice.jsx';
 import AdvancedAnalytics from '../components/AdvancedAnalytics.jsx';
 import AnalyticsPeriodSelector from '../components/AnalyticsPeriodSelector.jsx';
@@ -17,6 +15,7 @@ export default function Dashboard({ session, onSessionExpired }) {
   const [result, setResult] = useState({ key: '', status: 'loading', summary: null, message: '' });
   const [navigation, setNavigation] = useState(null);
   const [reload, setReload] = useState(0);
+  const [tab, setTab] = useState('profitability');
   const calendar = calendarSelection.kind;
   const anchor = calendar === 'all' ? undefined : calendarSelection.anchors[calendar];
   // Every global read gets a new version, including a quick A -> B -> A switch.
@@ -82,6 +81,10 @@ export default function Dashboard({ session, onSessionExpired }) {
       </details>}
       {statistics.status === 'success' && <IncompleteShiftsNotice count={statistics.summary.incompleteShiftCount} />}
       </div>
+      <div className="segmented" role="tablist" aria-label="Widok analizy">
+        {[['profitability', 'Dochodowość'], ['efficiency', 'Efektywność']].map(([value, label]) => <button key={value} type="button"
+          role="tab" aria-selected={tab === value} aria-pressed={tab === value} onClick={() => setTab(value)}>{label}</button>)}
+      </div>
       {statistics.status === 'loading' && <p role="status">Wczytywanie statystyk...</p>}
       {statistics.status === 'error' && <div>
         <p role="alert" className="text-red-400">{statistics.message}</p>
@@ -90,10 +93,8 @@ export default function Dashboard({ session, onSessionExpired }) {
           setReload((value) => value + 1);
         }}>Spróbuj ponownie</button>
       </div>}
-      {statistics.status === 'success' && <DashboardSummary summary={statistics.summary} />}
-      {statistics.status === 'success' && <AnalyticsWaterfall summary={statistics.summary} />}
-      {mode !== null && <AdvancedAnalytics token={session.token} selection={statistics.summary?.selection} mode={mode} onSessionExpired={onSessionExpired}
-        summary={statistics.summary} showIncompleteWarning={statistics.status !== 'success'} />}
+      {mode !== null && <AdvancedAnalytics token={session.token} summary={statistics.summary} mode={mode} tab={tab}
+        onSessionExpired={onSessionExpired} />}
     </>
   );
 }

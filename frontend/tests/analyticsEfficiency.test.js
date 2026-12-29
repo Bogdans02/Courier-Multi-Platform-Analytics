@@ -8,11 +8,9 @@ import { getDetails } from '../src/services/api/analytics.js';
 
 let server;
 let Efficiency;
-let DataTable;
 before(async () => {
   server = await createTestServer(close => after(close, { timeout: CLEANUP_TIMEOUT_MS }));
   Efficiency = (await server.ssrLoadModule('/src/components/AnalyticsEfficiency.jsx')).default;
-  DataTable = (await server.ssrLoadModule('/src/components/AnalyticsDataTable.jsx')).default;
 }, { timeout: SETUP_TIMEOUT_MS });
 
 const selection = { kind: 'week', anchor: '2026-11-02', asOf: '2026-11-04T12:00:00.123Z' };
@@ -116,17 +114,4 @@ test('net mode labels the weekday chart as szacowane netto, and details platform
     assert.equal(url.searchParams.get('calendar'), 'week');
     assert.equal(url.searchParams.get('mode'), 'estimated_net');
   }
-});
-
-test('weekly weekday metrics remain available in the existing table, without fabricated hourly platform values', () => {
-  const props = { title: 'Dni tygodnia', kind: 'weekdays', rows: fixture().weekdays, mode: 'gross', platform: 'all' };
-  const markup = renderToStaticMarkup(createElement(DataTable, props));
-  assert.match(markup, /Poniedziałek/);
-  assert.match(markup, /Czas pracy \(h\)/);
-  assert.match(markup, /Zł\/h/);
-  assert.match(markup, /Dostawy\/h/);
-  assert.match(markup, /2,34/);
-  const platform = renderToStaticMarkup(createElement(DataTable, { ...props, platform: 'wolt' }));
-  assert.doesNotMatch(platform, /Czas pracy \(h\)|Zł\/h|Dostawy\/h/);
-  assert.match(platform, /Zamówienia/);
 });

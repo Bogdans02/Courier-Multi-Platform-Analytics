@@ -6,12 +6,9 @@ import { createTestServer, SETUP_TIMEOUT_MS, CLEANUP_TIMEOUT_MS } from './helper
 
 let server;
 let Summary;
-let Details;
 before(async () => {
   server = await createTestServer(close => after(close, { timeout: CLEANUP_TIMEOUT_MS }));
-  const module = await server.ssrLoadModule('/src/components/DashboardSummary.jsx');
-  Summary = module.default;
-  Details = module.DashboardDetails;
+  Summary = (await server.ssrLoadModule('/src/components/DashboardSummary.jsx')).default;
 }, { timeout: SETUP_TIMEOUT_MS });
 
 const keys = ['totalEarnings', 'totalHours', 'totalOrders', 'earningsPerHour', 'earningsPerKm', 'ordersPerHour'];
@@ -41,14 +38,9 @@ test('hero card leads with the hourly rate and shows earnings, per-order and per
   assert.match(markup, /2 zmian · 20 zam\. · 10 h/);
 });
 
-test('additional metrics stay in the details component, without the hero numbers', () => {
-  const additional = renderToStaticMarkup(createElement(Details, { summary: fixture() }));
-  for (const label of ['Łączne koszty w okresie', 'Liczba zmian', 'Łączny dystans', 'Średni zarobek na zmianę', 'Dostawy na godzinę']) {
-    assert.ok(additional.includes(label));
-  }
-  assert.match(additional, /Dostawy na godzinę<\/dt><dd>2</); // ordersPerHour lives here now
-  assert.match(additional, /50 km/);
-  assert.match(additional, /zmian z podanym dystansem \(1 z 2\)/);
+test('a note says how many shifts the zł/km comes from, only when some have no distance', () => {
+  assert.match(render(fixture()), /zł\/km: z 1 z 2 zmian z dystansem/);
+  assert.doesNotMatch(render({ ...fixture(), distanceShiftCount: 2 }), /zmian z dystansem/);
 });
 
 test('the hero formats the backend percent for rate and earnings and keeps the direction tone', () => {

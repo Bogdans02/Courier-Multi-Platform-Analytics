@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { getSummary, getDetails } from '../src/services/api/analytics.js';
+import { getSummary, getDetails, getOrders } from '../src/services/api/analytics.js';
 import { analyticsChartData, analyticsLabel, analyticsAxisLabel } from '../src/utils/analyticsFormat.js';
 
 test('analytics API requests estimated net for both summary and chart data without sending a client rate', async (t) => {
@@ -71,20 +71,14 @@ test('chart presentation keeps backend day keys, distinguishes missing samples f
   ]), { labels: ['01.10.2026', '02.10.2026'], values: [0, null] });
   assert.equal(analyticsLabel('weekdays', { key: '1' }), 'Poniedziałek');
   assert.equal(analyticsLabel('weekdays', { key: '7' }), 'Niedziela');
-  assert.equal(analyticsLabel('startTimes', { key: '0' }), '00:00–06:00');
-  assert.equal(analyticsLabel('startTimes', { key: '3' }), '18:00–24:00');
   assert.equal(analyticsLabel('months', { key: '2026-01' }), '2026-01');
-  assert.equal(analyticsLabel('platforms', { platform: 'bolt_food' }), 'Bolt Food');
-  assert.equal(analyticsLabel('platforms', { platform: 'pyszne_pl' }), 'Pyszne.pl');
-  assert.equal(analyticsLabel('platforms', { platform: 'wolt' }), 'Wolt');
 });
 
-test('mobile axes shorten labels while keeping complete table labels and chart amounts', () => {
+test('mobile axes shorten labels while keeping complete chart labels and amounts', () => {
   assert.equal(analyticsAxisLabel('01.10.2026'), '01.10');
   assert.equal(analyticsAxisLabel('Poniedziałek'), 'pon.');
   assert.equal(analyticsAxisLabel('Środa'), 'śr.');
   assert.equal(analyticsAxisLabel('2026-10'), '10.2026');
-  assert.deepEqual(analyticsAxisLabel('06:00–12:00'), ['06:00–', '12:00']);
   assert.equal(analyticsLabel('weekdays', { key: '1' }), 'Poniedziałek');
   const homeLabel = ['26.10', 'pon.'];
   assert.deepEqual(analyticsAxisLabel(homeLabel), homeLabel);
@@ -160,4 +154,24 @@ test('details retry keeps the summary selection and asOf while preserving its fa
   await assert.rejects(getDetails('token', selection, 'all'), { status: 503, message: 'Błąd wykresów.' });
   assert.equal((await getDetails('token', selection, 'all')).details.marker, 'retried');
   assert.equal(urls[0], urls[1]);
+});
+
+test('orders API shares the period and asOf with details, never sends a mode and preserves errors and cancellation', async (t) => {
+  const controller = new AbortController();
+  const selection = { calendar: 'month', anchor: '2026-11-01', asOf: '2026-11-04T12:00:00.123Z' };
+  const mock = t.mock.method(globalThis, 'fetch', async (url, options) => {
+    const { pathname, searchParams } = new URL(url);
+    assert.match(pathname, /\/analytics\/orders$/);
+    assert.deepEqual(Object.fromEntries(searchParams), selection);
+    assert.equal(options.headers.Authorization, 'Bearer token');
+    assert.equal(options.signal, controller.signal);
+    return new Response(JSON.stringify({ orders: { orderCount: 0 } }));
+  });
+  assert.deepEqual(await getOrders('token', selection, controller.signal), { orders: { orderCount: 0 } });
+  for (const status of [401, 500]) {
+    mock.mock.mockImplementation(async () => new Response(JSON.stringify({ message: 'Błąd zamówień.' }), { status }));
+    await assert.rejects(getOrders('token', selection), { status, message: 'Błąd zamówień.' });
+  }
+  controller.abort();
+  await assert.rejects(getOrders('token', selection, controller.signal), { name: 'AbortError' });
 });

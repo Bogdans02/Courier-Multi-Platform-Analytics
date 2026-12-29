@@ -65,24 +65,9 @@ export default function DashboardSummary({ summary }) {
       <p className="muted text-xs earnings-hero-context">
         {number(summary.shiftCount)} {summary.shiftCount === 1 ? 'zmiana' : 'zmian'} · {number(summary.totalOrders)} zam. · {number(summary.totalHours)} h
       </p>
+      {summary.distanceShiftCount < summary.shiftCount && <p className="muted text-xs">
+        zł/km: z {summary.distanceShiftCount} z {summary.shiftCount} zmian z dystansem
+      </p>}
     </section>
   );
-}
-
-// Dodatkowe liczby dla zainteresowanych — w zwijanej sekcji szczegółów, nie na wierzchu.
-export function DashboardDetails({ summary }) {
-  const metrics = [
-    ['Średni zarobek na zmianę', money(summary.earningsPerShift)],
-    ['Liczba zmian', number(summary.shiftCount)],
-    ['Dostawy na godzinę', number(summary.ordersPerHour)],
-    ['Łączny dystans', summary.distanceShiftCount ? `${number(summary.totalDistance)} km` : 'Brak danych'],
-    ['Łączne koszty w okresie', money(summary.totalExpenses)],
-  ];
-  return <section className="analytics-section" aria-labelledby="additional-metrics-title">
-    <h3 id="additional-metrics-title" className="analytics-chart-title">Dodatkowe wskaźniki <span className="muted text-xs font-normal">· wszystkie platformy</span></h3>
-    <dl className="analytics-extra-metrics">{metrics.map(([label, value]) => <div key={label} className="metric-card">
-      <dt className="muted text-xs">{label}</dt><dd>{value}</dd>
-    </div>)}</dl>
-    <p className="muted text-xs">Zł/km dotyczy tylko zmian z podanym dystansem ({summary.distanceShiftCount} z {summary.shiftCount}). Koszty nie pomniejszają zarobków.</p>
-  </section>;
 }

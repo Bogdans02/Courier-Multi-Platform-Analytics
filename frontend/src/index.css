@@ -204,6 +204,7 @@
 .metric-icon svg { width: 20px; height: 20px; }
 .metric-card dd { margin-top: 7px; font-size: clamp(1.05rem, 4.5vw, 1.4rem); font-weight: 700; line-height: 1.25; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; letter-spacing: -.03em; }
 .metric-hint { font-size: .75rem; color: var(--color-text-muted); margin-top: 5px; }
+.metric-card dd.metric-hint { font-size: .75rem; font-weight: 400; letter-spacing: normal; }
 .earnings { color: var(--color-success); overflow-wrap: anywhere; }
 .shift-card { position: relative; padding: 14px 34px 14px 14px; }
 .shift-card:hover { border-color: var(--color-line-strong); }
@@ -332,58 +333,22 @@
 .analytics-chart-card { display: grid; gap: 8px; padding: 16px; }
 .analytics-chart { height: 210px; min-width: 0; }
 .analytics-chart canvas { max-width: 100%; }
-.analytics-hourly-chart { min-width: 0; overflow-x: auto; padding-bottom: 8px; }
-.analytics-hourly-chart > div { min-width: 640px; }
-.analytics-hourly-values > summary, .analytics-hourly-quality > summary { display: flex; align-items: center; gap: 8px; min-height: 44px; font-size: .8rem; color: var(--color-text-muted); }
-.analytics-hourly-values th, .analytics-hourly-values td { padding: 8px 4px; text-align: left; border-bottom: 1px solid var(--color-line); font-variant-numeric: tabular-nums; }
-.analytics-hourly-values tbody th { font-weight: 400; }
-.analytics-hourly-quality dl > div { display: flex; justify-content: space-between; gap: 16px; padding: 4px 0; }
-.analytics-hourly-quality dd { font-variant-numeric: tabular-nums; }
-.analytics-efficiency-metrics button { min-width: 0; font-size: .8rem; }
 .analytics-best-weekday { display: grid; gap: 10px; }
 .analytics-best-result { display: flex; flex-wrap: wrap; gap: 6px 16px; justify-content: space-between; align-items: baseline; font-weight: 600; }
 .analytics-best-rate { color: var(--color-text); font-variant-numeric: tabular-nums; white-space: nowrap; }
-/* Mapa cieplna dzień×godzina. Cała siatka 7×12 mieści się w karcie na telefonie, bez przewijania strony. */
-.analytics-heatmap-scroll { min-width: 0; max-width: 100%; overflow-x: auto; padding-bottom: 6px; }
-.analytics-heatmap { border-collapse: separate; border-spacing: 1px; margin: 0 auto; }
-.analytics-heatmap th { font-size: .62rem; font-weight: 600; color: var(--color-text-muted); font-variant-numeric: tabular-nums; }
-.analytics-heatmap thead th { padding-bottom: 2px; text-align: center; }
-.analytics-heatmap tbody th { padding-right: 5px; text-align: right; white-space: nowrap; }
-.analytics-heatmap-corner { width: 26px; }
-.analytics-heatmap td { padding: 0; border-radius: 5px; }
-/* Sama płytka jest mała, ale klikalny obszar (::after) sięga poza nią, żeby łatwo trafić palcem. */
-.analytics-heatmap-cell { position: relative; display: block; width: 20px; height: 20px; min-height: 0; padding: 0; border: 0; border-radius: inherit; background: transparent; }
-.analytics-heatmap-cell::after { content: ''; position: absolute; inset: -6px; }
-.analytics-heatmap-cell[aria-pressed="true"], .analytics-heatmap-cell:focus-visible { outline: 2px solid var(--color-text); outline-offset: 1px; z-index: 1; }
-.analytics-heatmap-selection { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; min-height: 40px; align-items: center; }
-.analytics-heatmap-selection span { font-variant-numeric: tabular-nums; }
-.analytics-heatmap td.is-worked { border: 1px solid var(--color-line); background-color: color-mix(in srgb, var(--color-accent) 0%, transparent); }
-.analytics-heatmap td.is-empty { border: 1px dashed var(--color-line); background: repeating-linear-gradient(45deg, transparent, transparent 4px, var(--color-line) 4px, var(--color-line) 5px); opacity: .5; }
-.analytics-heatmap-legend { display: flex; align-items: center; gap: 8px; }
-.analytics-heatmap-legend-bar { flex: 1; max-width: 120px; height: 8px; border-radius: 4px; border: 1px solid var(--color-line); background: linear-gradient(90deg, color-mix(in srgb, var(--color-accent) 12%, transparent), var(--color-accent)); }
-.analytics-sample-info { margin-left: auto; position: relative; font-weight: 400; }
-.analytics-sample-info > summary { display: grid; place-items: center; min-width: 44px; min-height: 44px; list-style: none; color: var(--color-text-muted); }
-.analytics-sample-info > summary::-webkit-details-marker { display: none; }
-.analytics-sample-info > div { position: absolute; right: 0; top: 100%; z-index: 2; width: min(260px, 70vw); padding: 12px; border: 1px solid var(--color-line); border-radius: var(--radius-ui); background: var(--color-surface-raised); box-shadow: 0 8px 24px #0006; }
-.analytics-disclosure { min-width: 0; max-width: 100%; margin-top: 4px; }
-.analytics-disclosure > summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; list-style: none; border: 1px solid var(--color-line); border-radius: var(--radius-ui); padding: 15px 16px; background: var(--color-surface); }
-.analytics-disclosure > summary::-webkit-details-marker { display: none; }
-.analytics-disclosure > summary h2 { font-size: .95rem; font-weight: 650; }
-.analytics-disclosure .disclosure-icon { flex-shrink: 0; color: var(--color-text-muted); }
-.analytics-disclosure[open] > summary .disclosure-icon { transform: rotate(180deg); }
-.analytics-disclosure-content { display: grid; gap: 16px; min-width: 0; padding-top: 16px; }
-.analytics-extra-metrics { padding: 0 12px; border: 1px solid var(--color-line); border-radius: var(--radius-ui); background: var(--color-surface); }
-.analytics-extra-metrics .metric-card { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--color-line); }
-.analytics-extra-metrics .metric-card:last-child { border-bottom: 0; }
-.analytics-extra-metrics .metric-card dt { min-height: 0; }
-.analytics-extra-metrics .metric-card dd { margin-top: 0; min-width: 0; font-size: .95rem; font-weight: 600; text-align: right; }
-/* Tabela ze swoimi filtrami, oddzielona od stałych wskaźników okresu. */
-.analytics-table-block { display: grid; gap: 12px; min-width: 0; padding-top: 16px; border-top: 1px solid var(--color-line); }
-.analytics-table-block > .analytics-chart-title { margin-bottom: -4px; }
-/* Dwa pola filtra obok siebie, żeby nie zajmowały pół ekranu przed danymi. */
-.analytics-details-controls { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; min-width: 0; }
-.analytics-table-scroll { width: 100%; max-width: 100%; min-width: 0; overflow-x: auto; overscroll-behavior-x: contain; }
-.analytics-table-scroll th { white-space: nowrap; }
+/* Mapa średniej ceny: godziny w wierszach, 7 dni w kolumnach. Mieści się na 360 px bez przewijania w bok. */
+.analytics-heatmap { width: 100%; table-layout: fixed; border-collapse: separate; border-spacing: 2px; }
+.analytics-heatmap th { font-size: .7rem; font-weight: 600; color: var(--color-text-muted); text-align: center; }
+.analytics-heatmap-corner { width: 36px; }
+.analytics-heatmap td { padding: 0; }
+.analytics-heatmap-cell { display: block; width: 100%; min-height: 38px; padding: 0; border: 1px solid var(--color-line-strong); border-radius: 6px; font-size: .8rem; font-variant-numeric: tabular-nums; }
+.analytics-heatmap-cell.is-low { border-style: dashed; border-color: var(--color-text-muted); }
+.analytics-heatmap-cell[aria-pressed="true"] { outline: 2px solid var(--color-text); outline-offset: 0; }
+.analytics-heatmap-selection { display: flex; flex-wrap: wrap; gap: 2px 12px; min-height: 44px; align-items: center; font-variant-numeric: tabular-nums; }
+.analytics-heatmap-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; }
+.analytics-heatmap-legend-item { display: inline-flex; align-items: center; gap: 6px; }
+.analytics-heatmap-legend-bar { width: 48px; height: 10px; border: 1px solid var(--color-line-strong); border-radius: 4px; background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--color-accent) 45%, transparent)); }
+.analytics-heatmap-legend-low { width: 16px; height: 16px; border: 1px dashed var(--color-text-muted); border-radius: 4px; }
 .platform-shares { display: grid; gap: 18px; }
 .platform-share-label { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 10px; font-size: .8rem; }
 .platform-share-value { min-width: 0; text-align: right; color: var(--color-text); font-weight: 600; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }

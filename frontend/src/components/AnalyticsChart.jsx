@@ -7,7 +7,7 @@ function cssVar(name) {
   return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 }
 
-export default function AnalyticsChart({ title, type = 'bar', labels, values, unit = 'PLN', compact = false, showAllLabels = false }) {
+export default function AnalyticsChart({ title, type = 'bar', labels, values, unit = 'PLN', compact = false }) {
   const canvas = useRef(null);
 
   useEffect(() => {
@@ -50,7 +50,7 @@ export default function AnalyticsChart({ title, type = 'bar', labels, values, un
         locale: 'pl-PL',
         plugins: { legend: { display: false }, tooltip: { backgroundColor: cssVar('--color-surface-raised'), titleColor: text, bodyColor: text, padding: 12, cornerRadius: 12 } },
         scales: {
-          x: { grid: { display: false }, ticks: { color: muted, autoSkip: !compact && !showAllLabels, maxTicksLimit: showAllLabels ? labels.length : 7, maxRotation: 0, callback: function (value) {
+          x: { grid: { display: false }, ticks: { color: muted, autoSkip: !compact, maxTicksLimit: 7, maxRotation: 0, callback: function (value) {
             return analyticsAxisLabel(this.getLabelForValue(value));
           } }, border: { display: false } },
           y: { beginAtZero: true, grid: { color: '#25436155' }, border: { display: false }, ticks: { color: muted, maxTicksLimit: 4 }, title: { display: !compact, text: unit, color: muted } },
@@ -58,7 +58,7 @@ export default function AnalyticsChart({ title, type = 'bar', labels, values, un
       },
     });
     return () => chart.destroy();
-  }, [type, labels, values, unit, compact, showAllLabels]);
+  }, [type, labels, values, unit, compact]);
 
   return (
     <div className={`relative w-full ${compact ? 'my-3 h-32 sm:h-40' : 'analytics-chart'}`}>
