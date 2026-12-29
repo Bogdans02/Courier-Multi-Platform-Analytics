@@ -35,7 +35,7 @@ export default function AnalyticsPlatforms({ rows, mode, metricKey, onMetricChan
             </div>
             <div className="platform-share-meter">
               {share != null && <div className="platform-share-track" aria-hidden="true">
-                <div className={`platform-share-fill ${platform}`}
+                <div className={`platform-share-fill platform-${platform}`}
                   style={{ width: `${Math.min(100, Math.max(0, Number(share)))}%` }} />
               </div>}
               <span className="platform-share-percentage"><span className="sr-only">Udział: </span>

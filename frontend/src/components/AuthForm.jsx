@@ -45,7 +45,7 @@ export default function AuthForm({ mode, onSubmit }) {
           {pending ? 'Proszę czekać...' : isRegister ? 'Utwórz konto' : 'Zaloguj się'}
         </button>
       </fieldset>
-      {error && <p role="alert" className="text-red-400">{error}</p>}
+      {error && <p role="alert" className="text-danger">{error}</p>}
     </form>
   );
 }

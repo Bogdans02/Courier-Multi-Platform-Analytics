@@ -61,6 +61,6 @@ export default function FloatingTrackingControl({ session, shiftId, activePlatfo
       {pending ? 'Proszę czekać...' : state.active ? 'Wyłącz licznik zamówień' : 'Włącz licznik zamówień'}
     </button>}
     {state.active && state.notificationsGranted === false && <p className="muted text-sm">Powiadomienia są wyłączone w ustawieniach Androida. Licznik nadal działa.</p>}
-    {error && <p role="alert" className="text-red-400">{error}</p>}
+    {error && <p role="alert" className="text-danger">{error}</p>}
   </section>;
 }

@@ -62,8 +62,8 @@ export default function ShiftHistory({ session, onSessionExpired }) {
 
   return (
     <>
-      <div className="page-heading"><h1>Historia</h1></div>
-      <div className="segmented" role="tablist" aria-label="Widok historii">
+      <div className="page-heading"><h1>Zmiany</h1></div>
+      <div className="segmented" role="tablist" aria-label="Widok zmian i kosztów">
         <button type="button" role="tab" aria-selected={view === 'zmiany'} aria-pressed={view === 'zmiany'} onClick={() => setView('zmiany')}>Zmiany</button>
         <button type="button" role="tab" aria-selected={view === 'koszty'} aria-pressed={view === 'koszty'} onClick={() => setView('koszty')}>Koszty</button>
       </div>
@@ -79,8 +79,8 @@ export default function ShiftHistory({ session, onSessionExpired }) {
         ? <ExpensesList session={session} onSessionExpired={onSessionExpired} month={month} message={location.state?.message} />
         : <>
           {location.state?.message && <p role="status">{location.state.message}</p>}
-          {loading && <p role="status">Wczytywanie historii...</p>}
-          {error && <div><p role="alert" className="text-red-400">{error}</p>
+          {loading && <p role="status">Wczytywanie zmian...</p>}
+          {error && <div><p role="alert" className="text-danger">{error}</p>
             <button type="button" onClick={() => { setLoading(true); setReload((value) => value + 1); }} className="button-secondary mt-2">Spróbuj ponownie</button>
           </div>}
           {!loading && !error && (shifts.length === 0 ? <p className="empty-state">Brak zmian w tym miesiącu.</p> : <>

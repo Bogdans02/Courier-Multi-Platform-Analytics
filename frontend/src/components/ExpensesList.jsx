@@ -64,10 +64,10 @@ export default function ExpensesList({ session, onSessionExpired, month, message
   return <>
     <Link to="/expenses/new" className="button-primary w-full">+ Dodaj koszt</Link>
     {(message || notice) && <p role="status">{notice || message}</p>}
-    {error && <p role="alert" className="text-red-400">{error}</p>}
+    {error && <p role="alert" className="text-danger">{error}</p>}
     {current.status === 'loading' && <p role="status">Wczytywanie kosztów...</p>}
     {current.status === 'error' && <div>
-      <p role="alert" className="text-red-400">{current.message}</p>
+      <p role="alert" className="text-danger">{current.message}</p>
       <button type="button" className="button-secondary mt-2" onClick={() => setReload((value) => value + 1)}>Spróbuj ponownie</button>
     </div>}
     {current.status === 'success' && (current.expenses.length === 0

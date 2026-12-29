@@ -1,4 +1,4 @@
-import { Link, NavLink, Navigate, Route, Routes, useLocation } from 'react-router';
+import { Link, Navigate, Route, Routes, useLocation } from 'react-router';
 import { useSession } from './hooks/useSession.js';
 import Home from './screens/Home.jsx';
 import Login from './screens/Login.jsx';
@@ -10,15 +10,15 @@ import ShiftDetails from './screens/ShiftDetails.jsx';
 import Settings from './screens/Settings.jsx';
 import Expenses from './screens/Expenses.jsx';
 import More from './screens/More.jsx';
-import { ChartNoAxesColumnIncreasing, Clock, History, House, List } from 'lucide-react';
+import { Calendar, ChartNoAxesColumn, ChartNoAxesColumnIncreasing, House, Menu } from 'lucide-react';
+import { activeTab } from './utils/navigation.js';
 import { useEffect } from 'react';
 
 const links = [
-  { to: '/', label: 'Start', icon: House },
-  { to: '/shifts/active', label: 'Zmiana', icon: Clock },
-  { to: '/dashboard', label: 'Analiza', icon: ChartNoAxesColumnIncreasing },
-  { to: '/history', label: 'Historia', icon: History },
-  { to: '/more', label: 'Więcej', icon: List },
+  { to: '/', label: 'Dziś', icon: House },
+  { to: '/history', label: 'Zmiany', icon: Calendar },
+  { to: '/dashboard', label: 'Analiza', icon: ChartNoAxesColumn },
+  { to: '/more', label: 'Więcej', icon: Menu },
 ];
 
 export default function App() {
@@ -34,7 +34,7 @@ export default function App() {
         <h1 className="text-2xl font-semibold">CourStat</h1>
         {status === 'restoring' && <p role="status">Odtwarzanie sesji...</p>}
         {status === 'clearing' && <p role="status">Wylogowywanie...</p>}
-        {message && <p role="alert" className="text-red-400">{message}</p>}
+        {message && <p role="alert" className="text-danger">{message}</p>}
         {status === 'restore_error' && <button type="button" className="button-secondary" onClick={retryRestore}>Spróbuj ponownie</button>}
         {(status === 'restore_error' || status === 'clear_error') && (
           <button type="button" className="button-secondary" onClick={expireSession}>
@@ -89,11 +89,10 @@ export default function App() {
       </main>
       {session && <nav className="bottom-nav" aria-label="Nawigacja główna"><div className="bottom-nav-inner">
         {links.map(({ to, label, icon: NavIcon }) => {
-          const isMore = to === '/more' && location.pathname === '/settings';
-          const isHistory = to === '/history' && (/^\/shifts\/\d+$/.test(location.pathname) || location.pathname.startsWith('/expenses'));
-          return <NavLink key={to} to={to} end className={({ isActive }) => `nav-item ${isActive || isMore || isHistory ? 'active' : ''}`}>
-            <NavIcon size={22} strokeWidth={1.8} aria-hidden="true" /><span>{label}</span>
-          </NavLink>;
+          const active = activeTab(location.pathname) === to;
+          return <Link key={to} to={to} className={`nav-item ${active ? 'active' : ''}`} aria-current={active ? 'page' : undefined}>
+            <NavIcon size={22} strokeWidth={2} aria-hidden="true" /><span>{label}</span>
+          </Link>;
         })}
       </div></nav>}
     </div>

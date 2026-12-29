@@ -6,7 +6,7 @@ import { ChevronRight, Clock, Route } from 'lucide-react';
 import { shiftEarnings } from '../utils/earningsMode.js';
 import { hourlyRate } from '../utils/historySummary.js';
 
-// showRate i showCompleteAction włącza tylko Historia — na ekranie Start karta wygląda jak wcześniej.
+// Karta zmiany na liście w zakładce Zmiany. showRate dodaje zł/h, a showCompleteAction przycisk „Uzupełnij”.
 export default function ShiftCard({ shift, mode = 'auto', showRate = false, showCompleteAction = false }) {
   const complete = shift.platformEntries.length > 0;
   const earnings = shiftEarnings(shift, mode);
@@ -21,7 +21,7 @@ export default function ShiftCard({ shift, mode = 'auto', showRate = false, show
         <p className="shift-time">{formatTimeRange(shift.startedAt, shift.endedAt)}</p>
       </div>
       <div className="shift-amount">
-        <p className={complete ? 'earnings' : 'text-amber-300'}>{complete ? formatMoney(earnings.amount) : 'Do uzupełnienia'}</p>
+        <p className={complete ? 'earnings' : 'text-warning'}>{complete ? formatMoney(earnings.amount) : 'Do uzupełnienia'}</p>
         {showRate && complete && <p className="shift-rate">{rate === null ? '— zł/h' : `${formatMoney(rate)}/h`}</p>}
         <p className="muted text-xs">{complete ? `${shift.totalOrders} zamówień · ${earnings.label}` : 'Brak wpisów platform'}</p>
       </div>

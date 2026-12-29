@@ -1,4 +1,5 @@
 import { platforms } from './platformEntries.js';
+import { plural } from './shiftFormat.js';
 
 const warsawDate = new Intl.DateTimeFormat('en-CA', {
   timeZone: 'Europe/Warsaw', year: 'numeric', month: '2-digit', day: '2-digit',
@@ -51,8 +52,5 @@ export function filterShifts(shifts, filter) {
 }
 
 export function shiftCountLabel(count) {
-  if (count === 1) return '1 zmiana';
-  const last = count % 10;
-  const lastTwo = count % 100;
-  return `${count} ${last >= 2 && last <= 4 && (lastTwo < 12 || lastTwo > 14) ? 'zmiany' : 'zmian'}`;
+  return `${count} ${plural(count, 'zmiana', 'zmiany', 'zmian')}`;
 }

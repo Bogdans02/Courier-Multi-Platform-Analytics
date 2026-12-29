@@ -22,7 +22,7 @@ export default function ExpenseForm({ expense, shifts, initialShiftId, onSubmit,
   }
 
     return <form onSubmit={submit} className="space-y-3 card">
-    {error && <p role="alert" className="text-red-400">{error}</p>}
+    {error && <p role="alert" className="text-danger">{error}</p>}
     <fieldset disabled={pending} className="space-y-3 disabled:opacity-60">
       <legend className="sr-only">Dane kosztu</legend>
       <label htmlFor="expense-category" className="block">Kategoria</label>

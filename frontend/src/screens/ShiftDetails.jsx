@@ -118,7 +118,7 @@ export default function ShiftDetails({ session, onSessionExpired }) {
 
   return (
     <>
-      <BackLink to={shift ? historyFor(shift.startedAt) : '/history'}>Historia</BackLink>
+      <BackLink to={shift ? historyFor(shift.startedAt) : '/history'}>Zmiany</BackLink>
       {loading && <p role="status">Wczytywanie zmiany...</p>}
       {error && <div><p role="alert">{error}</p>
         {!shift && <button type="button" onClick={() => { setLoading(true); setReload((value) => value + 1); }} className="button-secondary mt-2">Spróbuj ponownie</button>}
@@ -141,7 +141,7 @@ export default function ShiftDetails({ session, onSessionExpired }) {
           </section>}
 
           {shift.status === 'completed' && !complete && <section className="card shift-card-incomplete space-y-3">
-            <p className="text-amber-300 font-semibold">Do uzupełnienia</p>
+            <p className="text-warning font-semibold">Do uzupełnienia</p>
             <p className="muted text-sm">Wpisz zarobki i zamówienia z platform, żeby zobaczyć wynik zmiany.</p>
             <button type="button" onClick={() => setEditing(true)} className="button-primary w-full">Uzupełnij zarobki</button>
           </section>}
@@ -171,7 +171,7 @@ export default function ShiftDetails({ session, onSessionExpired }) {
 
           {complete && <button type="button" disabled={pending || confirmDelete} onClick={() => setEditing(true)} className="button-secondary w-full">Edytuj zmianę</button>}
           {!confirmDelete && <button type="button" onClick={() => setConfirmDelete(true)} className="button-danger w-full">Usuń zmianę</button>}
-          {confirmDelete && <div className="space-y-3 rounded-ui border border-danger-line p-4">
+          {confirmDelete && <div className="space-y-3 rounded-ui border border-line-strong p-4">
             <p>Czy na pewno chcesz usunąć tę zmianę? Tej operacji nie można cofnąć. Koszty zostaną, ale bez przypisania do zmiany.</p>
             <div className="flex flex-wrap gap-3">
               <button type="button" disabled={pending} onClick={remove} className="button-danger">{pending ? 'Usuwanie...' : 'Potwierdź usunięcie'}</button>

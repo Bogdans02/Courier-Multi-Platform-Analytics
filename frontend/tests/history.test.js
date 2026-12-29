@@ -77,7 +77,7 @@ before(async () => {
 }, { timeout: SETUP_TIMEOUT_MS });
 const card = (props) => renderToStaticMarkup(createElement(MemoryRouter, null, createElement(ShiftCard, props)));
 
-test('history cards show zł/h and a complete button; the Start card stays unchanged', () => {
+test('history cards show zł/h and a complete button; both are off by default', () => {
   const complete = shift(1, [['glovo', '70.90']], 7200);
   assert.match(card({ shift: complete, showRate: true }), /35,45\s*zł\/h/);
   assert.doesNotMatch(card({ shift: complete }), /\/h</);

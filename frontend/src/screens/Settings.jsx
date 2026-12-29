@@ -86,7 +86,7 @@ export default function Settings({ session, onSessionExpired }) {
     <div className="page-heading"><h1>Ustawienia</h1></div>
     <p className="muted text-sm">Szacowane netto to przybliżenie, nie rozliczenie podatkowe. Stawki profili są orientacyjne.</p>
     {status === 'loading' && <p role="status">Wczytywanie ustawień...</p>}
-    {error && <p role="alert" className="text-red-400">{error}</p>}
+    {error && <p role="alert" className="text-danger">{error}</p>}
     {status === 'error' && <button type="button" className="button-secondary mt-2" onClick={() => {
       setError(''); setStatus('loading'); setReload((value) => value + 1);
     }}>Spróbuj ponownie</button>}

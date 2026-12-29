@@ -25,7 +25,7 @@ test('a time range adds the end day only when the shift ends on another day', ()
   assert.equal(formatTimeRange(new Date(2026, 10, 8, 22, 0), new Date(2026, 10, 9, 2, 0)), '22:00 – 02:00 (9 listopada)');
 });
 
-test('weeks and months use the same labels in Start, Historia and Analiza', () => {
+test('weeks and months use the same labels in Zmiany and Analiza', () => {
   assert.equal(formatWeekRange('2026-11-02'), '2–8 lis 2026');
   assert.equal(formatWeekRange('2025-12-29'), '29 gru 2025–4 sty 2026');
   assert.equal(formatMonth('2026-11-01'), 'Listopad 2026');

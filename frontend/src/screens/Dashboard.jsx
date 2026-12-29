@@ -67,9 +67,9 @@ export default function Dashboard({ session, onSessionExpired }) {
           setReload(value => value + 1);
         }}>{label}</button>)}
       </div>}
-      {settingsError && <p role="status" className="text-sm text-amber-300">Nie udało się odczytać ustawień netto. Początkowo wybrano brutto. Możesz zmienić tryb przełącznikiem lub otworzyć ekran ponownie.</p>}
+      {settingsError && <p role="status" className="text-sm text-warning">Nie udało się odczytać ustawień netto. Początkowo wybrano brutto. Możesz zmienić tryb przełącznikiem lub otworzyć ekran ponownie.</p>}
       {mode === 'estimated_net' && statistics.summary?.deductionRate != null && <details className="card estimated-net-note notice-disclosure">
-        <summary className="text-sky-300">
+        <summary className="text-text-soft">
           <Info size={20} strokeWidth={1.8} className="shrink-0" aria-hidden="true" />
           <span>Szacowane netto · {formatRate(statistics.summary.deductionRate)}</span>
           <ChevronDown size={16} className="notice-chevron shrink-0" aria-hidden="true" />
@@ -87,7 +87,7 @@ export default function Dashboard({ session, onSessionExpired }) {
       </div>
       {statistics.status === 'loading' && <p role="status">Wczytywanie statystyk...</p>}
       {statistics.status === 'error' && <div>
-        <p role="alert" className="text-red-400">{statistics.message}</p>
+        <p role="alert" className="text-danger">{statistics.message}</p>
         {mode === 'estimated_net' && <Link to="/settings" className="text-link">Ustaw profil szacowanego netto</Link>}
         <button type="button" className="button-secondary mt-2" onClick={() => {
           setReload((value) => value + 1);

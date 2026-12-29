@@ -57,6 +57,6 @@ export default function GpsTrackingStatus({ session, shiftId }) {
     </p>
     {!state.active && <button type="button" onClick={enable} disabled={pending || state.loading}
       className="button-secondary w-full">{pending ? 'Proszę czekać...' : 'Włącz liczenie kilometrów'}</button>}
-    {error && <p role="alert" className="text-red-400">{error}</p>}
+    {error && <p role="alert" className="text-danger">{error}</p>}
   </section>;
 }

@@ -128,7 +128,7 @@ export default function ShiftForm({ shift, initialEntries, gpsDistance = null, a
         </button>
         <button type="button" onClick={onCancel} className="button-secondary w-full">Anuluj</button>
       </fieldset>
-      {error && <p role="alert" className="text-red-400">{error}</p>}
+      {error && <p role="alert" className="text-danger">{error}</p>}
     </form>
   );
 }

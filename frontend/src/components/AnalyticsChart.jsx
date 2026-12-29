@@ -7,7 +7,7 @@ function cssVar(name) {
   return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 }
 
-export default function AnalyticsChart({ title, type = 'bar', labels, values, unit = 'PLN', compact = false }) {
+export default function AnalyticsChart({ title, type = 'bar', labels, values, unit = 'PLN' }) {
   const canvas = useRef(null);
 
   useEffect(() => {
@@ -25,43 +25,37 @@ export default function AnalyticsChart({ title, type = 'bar', labels, values, un
           label: unit,
           data: values,
           borderColor: accent,
-          backgroundColor: ({ chart }) => {
-            if (!chart.chartArea) return accent;
-            const gradient = chart.ctx.createLinearGradient(0, chart.chartArea.top, 0, chart.chartArea.bottom);
-            gradient.addColorStop(0, type === 'line' ? '#ffb80040' : '#ffcf16');
-            gradient.addColorStop(1, type === 'line' ? '#ffb80000' : '#f59100');
-            return gradient;
-          },
+          backgroundColor: accent,
           borderWidth: type === 'line' ? 2 : 0,
           borderRadius: type === 'bar' ? 3 : 0,
-          maxBarThickness: compact ? 26 : 46,
-          pointRadius: compact ? 2 : 3,
+          maxBarThickness: 46,
+          pointRadius: 3,
           pointBackgroundColor: accent,
           pointBorderColor: accent,
           tension: 0.3,
-          fill: type === 'line',
+          fill: false,
         }],
       },
       options: {
         responsive: true,
         maintainAspectRatio: false,
-        layout: { padding: compact ? 0 : { top: 8, right: 4 } },
+        layout: { padding: { top: 8, right: 4 } },
         animation: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? false : { duration: 300 },
         locale: 'pl-PL',
         plugins: { legend: { display: false }, tooltip: { backgroundColor: cssVar('--color-surface-raised'), titleColor: text, bodyColor: text, padding: 12, cornerRadius: 12 } },
         scales: {
-          x: { grid: { display: false }, ticks: { color: muted, autoSkip: !compact, maxTicksLimit: 7, maxRotation: 0, callback: function (value) {
+          x: { grid: { display: false }, ticks: { color: muted, maxTicksLimit: 7, maxRotation: 0, callback: function (value) {
             return analyticsAxisLabel(this.getLabelForValue(value));
           } }, border: { display: false } },
-          y: { beginAtZero: true, grid: { color: '#25436155' }, border: { display: false }, ticks: { color: muted, maxTicksLimit: 4 }, title: { display: !compact, text: unit, color: muted } },
+          y: { beginAtZero: true, grid: { color: cssVar('--color-line') }, border: { display: false }, ticks: { color: muted, maxTicksLimit: 4 }, title: { display: true, text: unit, color: muted } },
         },
       },
     });
     return () => chart.destroy();
-  }, [type, labels, values, unit, compact]);
+  }, [type, labels, values, unit]);
 
   return (
-    <div className={`relative w-full ${compact ? 'my-3 h-32 sm:h-40' : 'analytics-chart'}`}>
+    <div className="relative w-full analytics-chart">
       <canvas ref={canvas} role="img" aria-label={title} />
     </div>
   );

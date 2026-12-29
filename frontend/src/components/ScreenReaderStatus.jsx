@@ -40,6 +40,6 @@ export default function ScreenReaderStatus() {
       onClick={() => floatingTracking.openAccessibilitySettings().catch((e) => setError(e.message))}>
       Włącz w ustawieniach telefonu
     </button>}
-    {error && <p role="alert" className="text-red-400">{error}</p>}
+    {error && <p role="alert" className="text-danger">{error}</p>}
   </section>;
 }

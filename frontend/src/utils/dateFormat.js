@@ -5,6 +5,9 @@ const time = { hour: '2-digit', minute: '2-digit' };
 const weekLabel = new Intl.DateTimeFormat('pl-PL', { timeZone: 'UTC', day: 'numeric', month: 'short', year: 'numeric' });
 const monthLabel = new Intl.DateTimeFormat('pl-PL', { timeZone: 'UTC', month: 'long', year: 'numeric' });
 
+const warsawDate = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Warsaw', year: 'numeric', month: '2-digit', day: '2-digit' });
+const shortWeekdays = ['Nd', 'Pn', 'Wt', 'Śr', 'Cz', 'Pt', 'So'];
+
 const capitalize = (text) => text.charAt(0).toLocaleUpperCase('pl-PL') + text.slice(1);
 
 // "2026-11-03" (data bez godziny, np. koszt) czytamy jako dzień w czasie lokalnym, nie jako północ UTC.
@@ -56,4 +59,22 @@ export function formatWeekRange(anchor) {
 
 export function formatMonth(anchor) {
   return capitalize(monthLabel.format(new Date(`${anchor}T00:00:00Z`)));
+}
+
+// Dzień w czasie polskim jako "RRRR-MM-DD", tak samo jak klucze dni z backendu.
+export function warsawDay(value) {
+  return warsawDate.format(new Date(value));
+}
+
+// Nazwy dla dnia "RRRR-MM-DD": "Cz", "Czwartek" i "Grudzień".
+export function shortWeekday(day) {
+  return shortWeekdays[toDate(day).getDay()];
+}
+
+export function weekdayName(day) {
+  return capitalize(toDate(day).toLocaleDateString('pl-PL', { weekday: 'long' }));
+}
+
+export function monthName(day) {
+  return capitalize(toDate(day).toLocaleDateString('pl-PL', { month: 'long' }));
 }

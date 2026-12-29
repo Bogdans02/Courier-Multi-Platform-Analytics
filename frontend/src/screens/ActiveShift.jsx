@@ -105,7 +105,7 @@ export default function ActiveShift({ session, onSessionExpired }) {
           {shift && <section className="card space-y-4">
             <h2 className="font-semibold">Bieżąca zmiana</h2>
             <dl className="grid grid-cols-2 gap-4 text-sm">
-              <div><dt className="muted text-xs">Status</dt><dd className="mt-1 text-emerald-300">Aktywna</dd></div>
+              <div><dt className="muted text-xs">Status</dt><dd className="mt-1 text-success">Aktywna</dd></div>
               <div><dt className="muted text-xs">Czas pracy</dt><dd className="mt-1">{formatCompactDuration((now - new Date(shift.startedAt).getTime()) / 1000)}</dd></div>
             </dl>
             <div className="shift-platform-note"><Package size={22} strokeWidth={1.8} aria-hidden="true" /><div><h3 className="mb-2 text-sm font-semibold">Platformy w tej zmianie</h3>
@@ -115,10 +115,10 @@ export default function ActiveShift({ session, onSessionExpired }) {
           </section>}
         </>
       )}
-      {error && <div><p role="alert" className="text-red-400">{error}</p>
+      {error && <div><p role="alert" className="text-danger">{error}</p>
         <button type="button" disabled={pending} onClick={() => { setLoading(true); setReload((value) => value + 1); }} className="button-secondary mt-2">Spróbuj ponownie</button>
       </div>}
-      <p className="text-center"><Link to="/history" className="text-link">Zobacz historię zmian →</Link></p>
+      <p className="text-center"><Link to="/history" className="text-link">Zobacz wszystkie zmiany →</Link></p>
     </>
   );
 }
