@@ -18,5 +18,6 @@ export function createAnalyticsRoutes(pool, jwtSecret) {
   });
   router.get('/summary', controller.summary);
   router.get('/details', controller.details);
+  router.get('/orders', controller.orders);
   return router;
 }

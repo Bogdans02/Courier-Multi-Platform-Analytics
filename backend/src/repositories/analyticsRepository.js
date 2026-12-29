@@ -102,6 +102,57 @@ export function createAnalyticsRepository(pool) {
       `, [userId, from, to, platform, deductionRate, selection?.endExclusive ?? null, selection?.asOf ?? null]);
       return row;
     },
+    // Statystyka z pojedynczych zamówień (order_events z ceną/km). Wszystko brutto, bez podatku i paliwa.
+    // Bierzemy zamówienia tylko z zakończonych zmian właściciela w tym okresie — te same granice co details.
+    async orders(userId, from, to, selection = null) {
+      const { rows: [row] } = await pool.query(`
+        WITH period_orders AS (
+          SELECT o.platform, o.price, o.distance_km,
+            -- Godzina i dzień komórki liczone w czasie warszawskim z chwili kliknięcia.
+            EXTRACT(ISODOW FROM o.clicked_at AT TIME ZONE 'Europe/Warsaw')::integer AS weekday,
+            EXTRACT(HOUR FROM o.clicked_at AT TIME ZONE 'Europe/Warsaw')::integer AS hour
+          FROM order_events o JOIN shifts s ON s.id = o.shift_id
+          WHERE s.user_id = $1 AND s.status = 'completed'
+            AND ($2::timestamptz IS NULL OR s.started_at >= $2) AND s.started_at <= $3
+            AND ($4::timestamptz IS NULL OR s.started_at < $4)
+            AND ($5::timestamptz IS NULL OR s.ended_at <= $5)
+        ), platform_results AS (
+          SELECT platform, JSONB_BUILD_OBJECT(
+            'platform', platform,
+            'orderCount', COUNT(*)::integer,
+            'pricedOrderCount', COUNT(*) FILTER (WHERE price IS NOT NULL)::integer,
+            'averageOrderPrice', ROUND(AVG(price) FILTER (WHERE price IS NOT NULL), 2)::text,
+            -- Tylko zamówienia, które mają i cenę, i dodatni dystans.
+            'offerEarningsPerKm', ROUND(
+              SUM(price) FILTER (WHERE price IS NOT NULL AND distance_km > 0)
+              / NULLIF(SUM(distance_km) FILTER (WHERE price IS NOT NULL AND distance_km > 0), 0), 2)::text,
+            'offerEarningsPerKmOrderCount',
+              COUNT(*) FILTER (WHERE price IS NOT NULL AND distance_km > 0)::integer
+          ) AS value FROM period_orders GROUP BY platform
+        ), heatmap AS (
+          SELECT JSONB_BUILD_OBJECT(
+            'weekday', weekday, 'hour', hour,
+            'orderCount', COUNT(*)::integer,
+            'pricedOrderCount', COUNT(*) FILTER (WHERE price IS NOT NULL)::integer,
+            'averageOrderPrice', ROUND(AVG(price) FILTER (WHERE price IS NOT NULL), 2)::text
+          ) AS value FROM period_orders GROUP BY weekday, hour
+        )
+        SELECT
+          (SELECT COUNT(*)::integer FROM period_orders) AS "orderCount",
+          (SELECT COUNT(*) FILTER (WHERE price IS NOT NULL)::integer FROM period_orders) AS "pricedOrderCount",
+          (SELECT ROUND(AVG(price) FILTER (WHERE price IS NOT NULL), 2)::text FROM period_orders) AS "averageOrderPrice",
+          (SELECT ROUND(
+            SUM(price) FILTER (WHERE price IS NOT NULL AND distance_km > 0)
+            / NULLIF(SUM(distance_km) FILTER (WHERE price IS NOT NULL AND distance_km > 0), 0), 2)::text
+            FROM period_orders) AS "offerEarningsPerKm",
+          (SELECT COUNT(*) FILTER (WHERE price IS NOT NULL AND distance_km > 0)::integer FROM period_orders)
+            AS "offerEarningsPerKmOrderCount",
+          COALESCE((SELECT JSONB_AGG(value ORDER BY platform) FROM platform_results), '[]') AS platforms,
+          COALESCE((SELECT JSONB_AGG(value ORDER BY (value->>'weekday')::int, (value->>'hour')::int) FROM heatmap), '[]')
+            AS "valueHeatmap"
+      `, [userId, from, to, selection?.endExclusive ?? null, selection?.asOf ?? null]);
+      return row;
+    },
     async hourlyGroups(groups, eventPlatform) {
       const { rows: [row] } = await pool.query(`
         WITH buckets AS (

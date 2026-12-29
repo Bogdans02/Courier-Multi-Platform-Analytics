@@ -6,5 +6,8 @@ export function createAnalyticsController(analytics) {
     async details(req, res) {
       res.json({ details: await analytics.details(req.user.id, req.query.period, req.query.platform, req.query.mode, req.query) });
     },
+    async orders(req, res) {
+      res.json({ orders: await analytics.orders(req.user.id, req.query.period, req.query) });
+    },
   };
 }

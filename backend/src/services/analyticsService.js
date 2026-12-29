@@ -76,5 +76,22 @@ export function createAnalyticsService(analytics, clock = () => new Date(), sett
           result.startTimes.find((row) => row.key === String(key)) ?? emptyGroup(String(key), platform)),
       };
     },
+    // Osobny blok statystyki z pojedynczych zamówień (order_events). Wszystko brutto, bez trybu netto.
+    async orders(userId, periodValue, calendarQuery = {}) {
+      const { period, from, to, selection } = resolveAnalyticsWindow({ ...calendarQuery, period: periodValue }, clock());
+      const result = await analytics.orders(userId, from, to, ...(selection ? [selection] : []));
+      return {
+        period, timeZone: 'Europe/Warsaw',
+        from: from?.toISOString() ?? null, to: to.toISOString(),
+        ...(selection && { selection }),
+        orderCount: result.orderCount,
+        pricedOrderCount: result.pricedOrderCount,
+        averageOrderPrice: result.averageOrderPrice,
+        offerEarningsPerKm: result.offerEarningsPerKm,
+        offerEarningsPerKmOrderCount: result.offerEarningsPerKmOrderCount,
+        platforms: result.platforms,
+        valueHeatmap: result.valueHeatmap,
+      };
+    },
   };
 }
