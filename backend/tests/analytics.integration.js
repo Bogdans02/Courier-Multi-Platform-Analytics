@@ -85,8 +85,10 @@ async function seed({ userId = owner, startedAt = new Date(anchor - day), hours 
 const mainKpis = ['totalEarnings', 'totalHours', 'totalOrders', 'earningsPerHour', 'earningsPerKm', 'ordersPerHour'];
 
 async function seedEvents(id, events) {
-  for (const [platform, time] of events) {
-    await pool.query('INSERT INTO order_events (shift_id, platform, clicked_at) VALUES ($1, $2, $3)', [id, platform, time]);
+  // [platform, time] albo [platform, time, price, distanceKm]; brakujące ceny/km trafiają jako NULL.
+  for (const [platform, time, price = null, distanceKm = null] of events) {
+    await pool.query('INSERT INTO order_events (shift_id, platform, clicked_at, price, distance_km) VALUES ($1, $2, $3, $4, $5)',
+      [id, platform, time, price, distanceKm]);
   }
 }
 
@@ -281,6 +283,82 @@ test('event validity preserves PostgreSQL microseconds and excludes work not fin
   assert.equal(details.hourlyActivity.quality.invalidEventCount, 1);
   assert.equal(details.hourlyActivity.groups[5].registeredOrders, 1);
   assert.ok(details.hourlyActivity.groups[5].workHours < 1);
+});
+
+async function orders(query = 'calendar=month&anchor=2026-10-01&asOf=2026-11-02T12:00:00Z', auth = token) {
+  const response = await request(`/analytics/orders?${query}`, { auth });
+  assert.equal(response.status, 200);
+  assert.equal(response.cache, 'no-store');
+  return response.body.orders;
+}
+
+test('order statistics count every registration but price only the ones with a price, scoped to the owner completed shifts', async () => {
+  const main = await seed({ startedAt: new Date('2026-10-05T09:30:00Z'), hours: 2 });
+  await seedEvents(main, [
+    ['glovo', '2026-10-05T10:00:00Z', '20.00', '4.00'],   // Cena i km.
+    ['glovo', '2026-10-05T10:30:00Z', '30.00', null],     // Cena bez km: liczy się do średniej, nie do zł/km.
+    ['glovo', '2026-10-05T11:00:00Z', null, null],        // Ręczne +1 bez ceny: tylko w orderCount.
+    ['wolt', '2026-10-05T10:15:00Z', '10.00', '2.00'],
+  ]);
+  // Inna zmiana właściciela, inny dzień tygodnia — sprawdza grupowanie heatmapy i sum globalnych.
+  const second = await seed({ startedAt: new Date('2026-10-06T07:00:00Z'), hours: 1 });
+  await seedEvents(second, [['wolt', '2026-10-06T07:30:00Z', '40.00', '8.00']]);
+  // Nie mają trafić do wyniku: cudza zmiana, zmiana aktywna, zamówienie poza oknem.
+  const foreign = await seed({ userId: other, startedAt: new Date('2026-10-05T09:30:00Z'), hours: 2 });
+  await seedEvents(foreign, [['glovo', '2026-10-05T10:00:00Z', '99.00', '1.00']]);
+  const active = await seed({ startedAt: new Date('2026-10-05T09:30:00Z'), status: 'active' });
+  await seedEvents(active, [['glovo', '2026-10-05T10:00:00Z', '99.00', '1.00']]);
+  const outside = await seed({ startedAt: new Date('2026-09-20T09:30:00Z'), hours: 2 });
+  await seedEvents(outside, [['glovo', '2026-09-20T10:00:00Z', '99.00', '1.00']]);
+
+  const result = await orders();
+  assert.equal(result.orderCount, 5);
+  assert.equal(result.pricedOrderCount, 4);
+  assert.equal(result.averageOrderPrice, '25.00'); // (20+30+10+40)/4.
+  assert.equal(result.offerEarningsPerKm, '5.00'); // (20+10+40)/(4+2+8), zamówienie bez km pominięte.
+  assert.equal(result.offerEarningsPerKmOrderCount, 3);
+
+  const glovo = result.platforms.find((p) => p.platform === 'glovo');
+  assert.deepEqual(glovo, { platform: 'glovo', orderCount: 3, pricedOrderCount: 2,
+    averageOrderPrice: '25.00', offerEarningsPerKm: '5.00', offerEarningsPerKmOrderCount: 1 });
+  const wolt = result.platforms.find((p) => p.platform === 'wolt');
+  assert.deepEqual(wolt, { platform: 'wolt', orderCount: 2, pricedOrderCount: 2,
+    averageOrderPrice: '25.00', offerEarningsPerKm: '5.00', offerEarningsPerKmOrderCount: 2 });
+
+  // Heatmapa po czasie warszawskim (październik = UTC+2) i niezależnie od platformy: 10:00 UTC = 12:00 lokalnie.
+  // Komórka poniedziałek 12:00 łączy glovo 12:00 (20), glovo 12:30 (30) i wolt 12:15 (10) — trzy ceny, średnia 20.
+  const monday = result.valueHeatmap.find((c) => c.weekday === 1 && c.hour === 12);
+  assert.deepEqual(monday, { weekday: 1, hour: 12, orderCount: 3, pricedOrderCount: 3, averageOrderPrice: '20.00' });
+  // Ręczne +1 o 11:00 UTC = 13:00 lokalnie trafia do osobnej komórki, bez ceny.
+  const mondayLate = result.valueHeatmap.find((c) => c.weekday === 1 && c.hour === 13);
+  assert.deepEqual(mondayLate, { weekday: 1, hour: 13, orderCount: 1, pricedOrderCount: 0, averageOrderPrice: null });
+  const tuesday = result.valueHeatmap.find((c) => c.weekday === 2 && c.hour === 9);
+  assert.deepEqual(tuesday, { weekday: 2, hour: 9, orderCount: 1, pricedOrderCount: 1, averageOrderPrice: '40.00' });
+  assert.equal(result.valueHeatmap.length, 3); // Puste komórki nie wracają.
+});
+
+test('order statistics return null for an empty window and reject the same bad period parameters as details', async () => {
+  const empty = await orders();
+  assert.equal(empty.orderCount, 0);
+  assert.equal(empty.pricedOrderCount, 0);
+  assert.equal(empty.averageOrderPrice, null);
+  assert.equal(empty.offerEarningsPerKm, null);
+  assert.equal(empty.offerEarningsPerKmOrderCount, 0);
+  assert.deepEqual(empty.platforms, []);
+  assert.deepEqual(empty.valueHeatmap, []);
+
+  const main = await seed({ startedAt: new Date('2026-10-05T09:30:00Z'), hours: 2 });
+  await seedEvents(main, [['glovo', '2026-10-05T10:00:00Z', null, null]]); // Same ręczne +1, bez cen.
+  const priced = await orders();
+  assert.equal(priced.orderCount, 1);
+  assert.equal(priced.pricedOrderCount, 0);
+  assert.equal(priced.averageOrderPrice, null); // Bez cen średnia jest null, nie 0.
+  assert.equal(priced.offerEarningsPerKm, null);
+
+  assert.equal((await request('/analytics/orders', { auth: null })).status, 401);
+  for (const query of ['period=', 'period=year', 'calendar=year', 'calendar=week', 'anchor=2026-10-01', 'calendar=week&anchor=bad']) {
+    assert.equal((await request(`/analytics/orders?${query}`)).status, 400);
+  }
 });
 
 async function calendarSummary(calendar, anchorDate, asOf, mode = 'gross', auth = token) {

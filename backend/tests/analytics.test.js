@@ -182,6 +182,47 @@ test('calendar all explicitly has NULL comparison while every legacy period omit
   assert.equal(rangeReads, 1);
 });
 
+test('orders forwards the period window and passes the repository result through untouched', async () => {
+  const now = new Date('2026-11-04T12:00:00Z');
+  const calls = [];
+  const row = {
+    orderCount: 5, pricedOrderCount: 3, averageOrderPrice: '12.33',
+    offerEarningsPerKm: '4.92', offerEarningsPerKmOrderCount: 2,
+    platforms: [{ platform: 'glovo', orderCount: 5, pricedOrderCount: 3, averageOrderPrice: '12.33',
+      offerEarningsPerKm: '4.92', offerEarningsPerKmOrderCount: 2 }],
+    valueHeatmap: [{ weekday: 1, hour: 18, orderCount: 2, pricedOrderCount: 2, averageOrderPrice: '14.00' }],
+  };
+  const service = createAnalyticsService({ async orders(...args) { calls.push(args); return row; } }, () => now);
+  // Legacy period: te same granice co details (week = 7 dni wstecz), bez selection.
+  const week = await service.orders(42, 'week');
+  assert.deepEqual(calls[0], [42, new Date('2026-10-28T12:00:00Z'), now]);
+  assert.equal(week.period, 'week');
+  assert.equal(week.timeZone, 'Europe/Warsaw');
+  assert.equal(week.from, '2026-10-28T12:00:00.000Z');
+  assert.equal(week.to, now.toISOString());
+  assert.equal(Object.hasOwn(week, 'selection'), false);
+  assert.equal(week.orderCount, 5);
+  assert.equal(week.averageOrderPrice, '12.33');
+  assert.deepEqual(week.platforms, row.platforms);
+  assert.deepEqual(week.valueHeatmap, row.valueHeatmap);
+  // Kalendarz: selection jest dołączane i przekazywane do repozytorium.
+  const calendar = await service.orders(42, undefined, { calendar: 'week', anchor: '2026-11-04' });
+  assert.equal(calendar.period, 'calendar_week');
+  assert.ok(calendar.selection);
+  assert.equal(calls.at(-1)[3].kind, 'week');
+});
+
+test('orders rejects malformed period and calendar parameters', async () => {
+  const now = new Date('2026-11-04T12:00:00Z');
+  const service = createAnalyticsService({ async orders() { return {}; } }, () => now);
+  for (const period of ['', 'year', ['week']]) {
+    await assert.rejects(service.orders(42, period), { status: 400 });
+  }
+  for (const query of [{ calendar: 'year' }, { calendar: 'week' }, { anchor: '2026-11-04' }, { calendar: 'week', anchor: 'bad' }]) {
+    await assert.rejects(service.orders(42, undefined, query), { status: 400 });
+  }
+});
+
 test('calendar availableRange forwards dates and NULL from repository using the shared asOf and a single clock read', async () => {
   const now = new Date('2026-11-04T12:00:00Z');
   for (const calendar of ['week', 'month', 'all']) {
